@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
 import { TicketsPage } from "./pages/TicketsPage";
 import { WahanaPage } from "./pages/WahanaPage";
+import { WahanaDetailPage } from "./pages/WahanaDetailPage";
 import { AboutPage } from "./pages/AboutPage";
 import { BookingPage } from "./pages/BookingPage";
 import { LookupPage } from "./pages/LookupPage";
@@ -41,6 +42,7 @@ export default function App() {
                   <Route path="/" element={<HomePage />} />
                   <Route path="/tiket" element={<TicketsPage />} />
                   <Route path="/wahana" element={<WahanaPage />} />
+                  <Route path="/wahana/:slug" element={<WahanaDetailPage />} />
                   <Route path="/tentang" element={<AboutPage />} />
                   <Route path="/pemesanan" element={<BookingPage />} />
                   <Route path="/cek-pesanan" element={<LookupPage />} />
