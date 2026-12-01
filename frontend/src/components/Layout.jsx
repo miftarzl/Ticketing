@@ -57,14 +57,11 @@ export function Layout({ children }) {
 
       <header id="site-header" className="site-header">
         <div className="header-inner">
-          <Link className="brand" to="/" aria-label="TMII Tiket, ke beranda">
-            <span className="brand-mark" aria-hidden="true">
-              TM
-            </span>
-            <span>TMII Tiket</span>
+          <Link className="brand" to="/">
+            TMII Tiket
           </Link>
 
-          <nav className="nav" aria-label="Navigasi utama">
+          <nav className="main-nav" aria-label="Navigasi utama">
             <NavLink to="/" end className={navLinkClass}>
               Beranda
             </NavLink>
@@ -77,12 +74,15 @@ export function Layout({ children }) {
             <NavLink to="/tentang" className={navLinkClass}>
               Tentang
             </NavLink>
-            <NavLink to="/cek-pesanan" className={navLinkClass}>
-              Cek Pesanan
-            </NavLink>
+            <a href="/#fasilitas">Fasilitas</a>
+            <a href="/#lokasi">Lokasi</a>
+            <a href="/#kontak">Kontak</a>
           </nav>
 
           <div className="header-actions">
+            <Link className="header-link hide-mobile" to="/cek-pesanan">
+              Cek Pesanan
+            </Link>
             {config.accountsEnabled && (
               siteUser ? (
                 <div className="profile-wrap">
@@ -131,53 +131,43 @@ export function Layout({ children }) {
                 </div>
               ) : (
                 <>
-                  <Link className="btn btn-ghost hide-mobile" to="/masuk">
+                  <Link className="header-link" to="/masuk">
                     Masuk
                   </Link>
-                  <Link className="btn btn-primary hide-mobile" to="/daftar">
+                  <Link className="header-link accent" to="/daftar">
                     Daftar
                   </Link>
                 </>
               )
             )}
-            <Link className="cart-pill" to="/pemesanan" aria-label={`Lihat pemesanan, ${cartCount} tiket dipilih`}>
-              <span>Pesanan</span>
-              {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
-            </Link>
             <button
-              className="menu-toggle"
+              className="btn btn-primary menu-button"
               type="button"
               aria-expanded={menuOpen}
-              aria-label="Buka menu"
               onClick={() => setMenuOpen((v) => !v)}
             >
-              &#9776;
+              Menu
             </button>
           </div>
         </div>
 
-        {menuOpen && (
-          <div className="mobile-drawer" id="mobile-drawer">
-            <Link to="/" onClick={() => setMenuOpen(false)}>
-              Beranda
-            </Link>
-            <Link to="/tiket" onClick={() => setMenuOpen(false)}>
-              Tiket
-            </Link>
-            <Link to="/wahana" onClick={() => setMenuOpen(false)}>
-              Wahana
-            </Link>
-            <Link to="/tentang" onClick={() => setMenuOpen(false)}>
-              Tentang
-            </Link>
-            <Link to="/cek-pesanan" onClick={() => setMenuOpen(false)}>
-              Cek Pesanan
-            </Link>
-            <Link to="/pemesanan" onClick={() => setMenuOpen(false)}>
-              Keranjang ({cartCount})
-            </Link>
-          </div>
-        )}
+        <div className={`mobile-panel${menuOpen ? " is-open" : ""}`} hidden={!menuOpen}>
+          <nav aria-label="Navigasi seluler">
+            <Link to="/" onClick={() => setMenuOpen(false)}>Beranda</Link>
+            <Link to="/tiket" onClick={() => setMenuOpen(false)}>Tiket</Link>
+            <Link to="/wahana" onClick={() => setMenuOpen(false)}>Wahana</Link>
+            <Link to="/tentang" onClick={() => setMenuOpen(false)}>Tentang</Link>
+            <a href="/#fasilitas" onClick={() => setMenuOpen(false)}>Fasilitas</a>
+            <a href="/#lokasi" onClick={() => setMenuOpen(false)}>Lokasi</a>
+            <a href="/#kontak" onClick={() => setMenuOpen(false)}>Kontak</a>
+            <Link to="/cek-pesanan" onClick={() => setMenuOpen(false)}>Cek Pesanan</Link>
+            {cartCount > 0 && (
+              <Link to="/pemesanan" onClick={() => setMenuOpen(false)}>
+                Keranjang ({cartCount})
+              </Link>
+            )}
+          </nav>
+        </div>
       </header>
 
       <main id="main" className="app">
@@ -186,23 +176,11 @@ export function Layout({ children }) {
 
       <footer id="site-footer" className="site-footer">
         <div className="footer-inner">
-          <div>
-            <strong>TMII Tiket</strong>
-            <p className="footer-note">
-              Situs pemesanan tiket Taman Mini Indonesia Indah. Pesan dari rumah, bayar, lalu scan QR di gerbang.
-            </p>
-          </div>
-          <div className="footer-links">
-            <Link to="/tiket">Tiket</Link>
-            <Link to="/wahana">Wahana</Link>
-            <Link to="/tentang">Tentang</Link>
-            <Link to="/cek-pesanan">Cek Pesanan</Link>
-            <Link to="/admin-login">Portal Pengelola</Link>
-          </div>
-        </div>
-        <div className="footer-bottom">
-          <p>Harga, tanggal, dan pesanan contoh di situs ini digunakan untuk pengembangan. Kredit foto ada di assets/CREDITS.md.</p>
-          <p>Backend: Go (Gin) + Cloud Firestore | Frontend: React + Vite</p>
+          <strong>TMII Tiket. Mockup konsep, belum terbit.</strong>
+          <p>
+            Harga, tanggal, dan pesanan di situs ini adalah contoh untuk pengembangan. Foto kawasan berasal dari Wikimedia Commons, kredit lengkap ada di berkas assets/CREDITS.md.
+          </p>
+          <p>Kontak resmi dan jam operasional perlu diisi dari kanal resmi TMII sebelum versi ini diterbitkan.</p>
         </div>
       </footer>
 

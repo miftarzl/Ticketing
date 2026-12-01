@@ -47,6 +47,19 @@ export function SuccessPage() {
 
   return (
     <div className="container">
+      <div className="confetti-layer" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, i) => (
+          <span
+            key={i}
+            className="confetti-piece"
+            style={{
+              left: `${(i * 19) % 100}%`,
+              background: ["#178a50", "#d98e00", "#ce4b1d", "#2f5da8", "#0b8585"][i % 5],
+              animationDelay: `${(i % 6) * 0.12}s`,
+            }}
+          />
+        ))}
+      </div>
       <div className="success-wrap">
         <div className="success-badge" aria-hidden="true">
           &#10003;

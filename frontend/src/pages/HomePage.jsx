@@ -115,40 +115,49 @@ export function HomePage() {
             <p>Tiga usulan urutan keliling kawasan. Pilih yang cocok dengan waktu dan rombonganmu.</p>
           </div>
           <div className="facility-grid">
-            <article className="card facility route">
-              <h3>Rute Keluarga</h3>
-              <span className="route-time">Setengah hari</span>
-              <ol className="route-stops">
-                <li>Istana Anak-Anak Indonesia</li>
-                <li>Taman Burung</li>
-                <li>Kereta Gantung</li>
-                <li>Danau Archipelago</li>
-              </ol>
-              <p>Anak-anak main dan lihat burung dulu, ditutup naik kereta gantung di atas danau.</p>
-              <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+            <article className="card facility route route-keluarga">
+              <img className="route-img" src="/assets/istana-anak.jpg" alt="Istana Anak-Anak Indonesia di TMII" loading="lazy" />
+              <div className="route-body">
+                <h3>Rute Keluarga</h3>
+                <span className="route-time">Setengah hari</span>
+                <ol className="route-stops">
+                  <li>Istana Anak-Anak Indonesia</li>
+                  <li>Taman Burung</li>
+                  <li>Kereta Gantung</li>
+                  <li>Danau Archipelago</li>
+                </ol>
+                <p>Anak-anak main dan lihat burung dulu, ditutup naik kereta gantung di atas danau.</p>
+                <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+              </div>
             </article>
-            <article className="card facility route">
-              <h3>Rute Budaya</h3>
-              <span className="route-time">Seharian</span>
-              <ol className="route-stops">
-                <li>Anjungan Daerah</li>
-                <li>Museum Indonesia</li>
-                <li>Teater IMAX Keong Mas</li>
-                <li>Danau Archipelago</li>
-              </ol>
-              <p>Keliling rumah adat dan museum, nonton film di Keong Mas, lalu rehat di tepi danau.</p>
-              <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+            <article className="card facility route route-budaya">
+              <img className="route-img" src="/assets/anjungan-tongkonan.jpg" alt="Deretan rumah Tongkonan di Anjungan Daerah TMII" loading="lazy" />
+              <div className="route-body">
+                <h3>Rute Budaya</h3>
+                <span className="route-time">Seharian</span>
+                <ol className="route-stops">
+                  <li>Anjungan Daerah</li>
+                  <li>Museum Indonesia</li>
+                  <li>Teater IMAX Keong Mas</li>
+                  <li>Danau Archipelago</li>
+                </ol>
+                <p>Keliling rumah adat dan museum, nonton film di Keong Mas, lalu rehat di tepi danau.</p>
+                <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+              </div>
             </article>
-            <article className="card facility route">
-              <h3>Rute Santai</h3>
-              <span className="route-time">Sore hari</span>
-              <ol className="route-stops">
-                <li>Taman Burung</li>
-                <li>Kereta Gantung</li>
-                <li>Danau Archipelago</li>
-              </ol>
-              <p>Datang sore saat lebih sejuk, naik kereta gantung, lalu duduk santai di tepi danau.</p>
-              <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+            <article className="card facility route route-santai">
+              <img className="route-img" src="/assets/kereta-gantung.jpg" alt="Kereta gantung melintas di atas kawasan TMII" loading="lazy" />
+              <div className="route-body">
+                <h3>Rute Santai</h3>
+                <span className="route-time">Sore hari</span>
+                <ol className="route-stops">
+                  <li>Taman Burung</li>
+                  <li>Kereta Gantung</li>
+                  <li>Danau Archipelago</li>
+                </ol>
+                <p>Datang sore saat lebih sejuk, naik kereta gantung, lalu duduk santai di tepi danau.</p>
+                <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+              </div>
             </article>
           </div>
           <figure className="route-map">
@@ -220,6 +229,26 @@ export function HomePage() {
                 Buka di Google Maps
               </a>
             </div>
+          </div>
+        </section>
+
+        <section className="section" id="partner" aria-labelledby="partner-title">
+          <div className="section-head">
+            <span className="kicker">Partner</span>
+            <h2 id="partner-title">Partner pembayaran</h2>
+            <p>Pembayaran di situs ini diproses melalui Midtrans. Metode yang tersedia lewat gerbang pembayaran itu antara lain:</p>
+          </div>
+          <div className="partner-grid">
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/midtrans.png" alt="Logo Midtrans" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/qris.png" alt="Logo QRIS" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/gopay.png" alt="Logo GoPay" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/ovo.png" alt="Logo OVO" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/dana.png" alt="Logo DANA" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/shopeepay.png" alt="Logo ShopeePay" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/bca.jpg" alt="Logo BCA" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/mandiri.png" alt="Logo Mandiri" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/bri.png" alt="Logo BRI" loading="lazy" /></div>
+            <div className="partner-item"><img className="partner-logo" src="/assets/pay/bni.png" alt="Logo BNI" loading="lazy" /></div>
           </div>
         </section>
 

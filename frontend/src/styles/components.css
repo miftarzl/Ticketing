@@ -6,11 +6,11 @@
   transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 .btn-primary { background: linear-gradient(135deg, var(--green-700), var(--green-900)); color: var(--white); }
-.btn-primary:hover { background: linear-gradient(135deg, var(--green-900), var(--green-950)); transform: translateY(-1px); box-shadow: 0 8px 20px rgb(15 53 35 / 0.25); }
-.btn-accent { background: linear-gradient(135deg, #bc5a28, var(--terra)); color: var(--white); }
-.btn-accent:hover { background: linear-gradient(135deg, var(--terra), var(--terra-dark)); transform: translateY(-1px); box-shadow: 0 8px 20px rgb(168 74 31 / 0.3); }
+.btn-primary:hover { background: linear-gradient(135deg, var(--green-900), var(--green-950)); transform: translateY(-1px); box-shadow: 0 8px 20px rgb(23 37 84 / 0.25); }
+.btn-accent { background: linear-gradient(135deg, #ec4899, var(--terra)); color: var(--white); }
+.btn-accent:hover { background: linear-gradient(135deg, var(--terra), var(--terra-dark)); transform: translateY(-1px); box-shadow: 0 8px 20px rgb(236 72 153 / 0.3); }
 .btn-light { background: var(--white); color: var(--green-900); }
-.btn-light:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgb(15 53 35 / 0.22); }
+.btn-light:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgb(23 37 84 / 0.22); }
 .btn-outline { background: var(--white); color: var(--green-900); border-color: var(--line); }
 .btn-outline:hover { border-color: var(--green-700); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
 .btn-ghost { background: none; color: var(--green-900); min-height: 44px; padding: 8px 10px; }
@@ -63,11 +63,13 @@ a.card:hover, .ticket-card:hover, .ticket-row:hover, .facility:hover, .order-car
 .radio-card span { color: var(--body); font-size: 13px; }
 
 .empty-state { text-align: left; padding: 32px; }
+.lookup-history-title { font-size: 20px; margin: 0 0 12px; }
+.lookup-history { display: grid; gap: 16px; }
 .empty-state h3 { margin-bottom: 6px; }
 .empty-state p { color: var(--body); max-width: 560px; }
 
 .alert { border-radius: var(--radius-md); padding: 18px 20px; margin-bottom: 20px; }
-.alert-error { background: var(--danger-bg); color: var(--danger); border: 1px solid #f3c2bd; }
+.alert-error { background: var(--danger-bg); color: var(--danger); border: 1px solid #f9a8d4; }
 .alert-info { background: var(--green-100); color: var(--green-950); }
 
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 24px 0; }
@@ -78,7 +80,7 @@ a.card:hover, .ticket-card:hover, .ticket-row:hover, .facility:hover, .order-car
 .tabs button[aria-selected="true"] { background: var(--green-900); color: var(--white); border-color: var(--green-900); }
 
 .dialog { border: 0; border-radius: var(--radius-lg); padding: 0; width: min(520px, calc(100% - 32px)); box-shadow: var(--shadow-md); }
-.dialog::backdrop { background: rgb(15 35 23 / 0.55); }
+.dialog::backdrop { background: rgb(23 37 84 / 0.55); }
 .dialog-inner { padding: 30px; }
 .dialog-actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
 
@@ -140,7 +142,10 @@ a.card:hover, .ticket-card:hover, .ticket-row:hover, .facility:hover, .order-car
 /* ---------- Pita nama provinsi (Beranda) ---------- */
 .province-ribbon {
   background: var(--green-950); color: var(--cream);
-  overflow: hidden; padding: 12px 0;
+  overflow: hidden;
+  /* Padding bawah ekstra menyerap timpaan kartu pencarian (-34px),
+     supaya tulisan berjalannya tidak tertutup kartu (Din 26 Nov 15:29). */
+  padding: 12px 0 46px;
 }
 .ribbon-track {
   display: flex; gap: 0; width: max-content;

@@ -216,6 +216,41 @@ export function AdminPage({ defaultTab = "overview" }) {
                   </div>
                 )}
 
+                {overview && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+                    <article className="card chart-card">
+                      <h3>Pesanan Lunas (14 Hari Terakhir)</h3>
+                      <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 130, paddingTop: 12 }}>
+                        {(overview.dailyOrders || []).map((d) => {
+                          const max = Math.max(1, ...(overview.dailyOrders || []).map((x) => x.orders));
+                          const h = Math.max(6, Math.round((d.orders / max) * 100));
+                          return (
+                            <div key={d.date} title={`${d.label}: ${d.orders} pesanan`} style={{ flex: 1, display: "grid", gap: 4, justifyItems: "center" }}>
+                              <div style={{ width: "100%", height: h, background: "var(--green-700)", borderRadius: 4 }} />
+                              <span className="small muted" style={{ fontSize: 10 }}>{d.label.split(" ")[0]}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </article>
+                    <article className="card chart-card">
+                      <h3>Check-in per Gerbang</h3>
+                      {!(overview.gates || []).length ? (
+                        <p className="muted small">Belum ada check-in tercatat.</p>
+                      ) : (
+                        <div style={{ display: "grid", gap: 8 }}>
+                          {overview.gates.map((g) => (
+                            <div key={g.gate} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                              <span>{g.gate}</span>
+                              <strong>{g.count}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  </div>
+                )}
+
                 {revenue?.perItem?.length > 0 && (
                   <div className="card card-pad">
                     <h3>Pendapatan per Tiket</h3>
@@ -554,6 +589,9 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
                 </select>
               </div>
               <div className="field"><label>Tanggal kunjungan</label><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
+              <div className="field"><label>Nama pemesan</label><input value={form.buyer?.name || ""} onChange={(e) => setForm({ ...form, buyer: { ...form.buyer, name: e.target.value } })} /></div>
+              <div className="field"><label>WhatsApp pemesan</label><input value={form.buyer?.whatsapp || ""} onChange={(e) => setForm({ ...form, buyer: { ...form.buyer, whatsapp: e.target.value } })} /></div>
+              <div className="field"><label>Email pemesan</label><input type="email" value={form.buyer?.email || ""} onChange={(e) => setForm({ ...form, buyer: { ...form.buyer, email: e.target.value } })} /></div>
             </>
           )}
           {(modal.type === "createRole" || modal.type === "editRole") && (
