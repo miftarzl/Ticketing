@@ -1,0 +1,546 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"math/rand"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"ticketing-backend/internal/catalog"
+	"ticketing-backend/internal/config"
+	"ticketing-backend/internal/firestore"
+)
+
+const PaymentWindow = 10 * time.Minute
+
+var jakartaLoc = func() *time.Location {
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		return time.FixedZone("WIB", 7*3600)
+	}
+	return loc
+}()
+
+type Store struct {
+	FS           *firestore.Client
+	Cfg          config.Config
+	TicketSecret string
+
+	roleMu    sync.RWMutex
+	roleCache map[string]map[string]any
+}
+
+func NewStore(fs *firestore.Client, cfg config.Config) *Store {
+	return &Store{
+		FS:           fs,
+		Cfg:          cfg,
+		TicketSecret: cfg.TicketSecret,
+	}
+}
+
+func TodayJakarta() string {
+	return time.Now().In(jakartaLoc).Format("2006-01-02")
+}
+
+func NowISO() string {
+	return time.Now().UTC().Format(time.RFC3339Nano)
+}
+
+func Str(v any) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return fmt.Sprintf("%v", v)
+}
+
+func Int(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case int64:
+		return int(n)
+	case float64:
+		return int(n)
+	default:
+		return 0
+	}
+}
+
+func Bool(v any) bool {
+	b, _ := v.(bool)
+	return b
+}
+
+func StringSlice(v any) []string {
+	arr, ok := v.([]any)
+	if !ok {
+		if ss, ok := v.([]string); ok {
+			return ss
+		}
+		return []string{}
+	}
+	out := make([]string, 0, len(arr))
+	for _, item := range arr {
+		if s, ok := item.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (s *Store) InitAndSeed(ctx context.Context) error {
+	if err := s.FS.Ping(ctx); err != nil {
+		return err
+	}
+
+	// 1. Ticket secret
+	if s.TicketSecret == "" {
+		doc, err := s.FS.GetDoc(ctx, "settings", "ticket_secret")
+		if err == nil && Str(doc.Data["value"]) != "" {
+			s.TicketSecret = Str(doc.Data["value"])
+		} else {
+			s.TicketSecret = RandomHex(32)
+			_ = s.FS.SetDoc(ctx, "settings", "ticket_secret", map[string]any{
+				"key":   "ticket_secret",
+				"value": s.TicketSecret,
+			})
+		}
+	}
+
+	// 2. Roles
+	existingRoles, err := s.FS.ListDocs(ctx, "roles")
+	if err == nil {
+		roleMap := make(map[string]firestore.Doc, len(existingRoles))
+		for _, r := range existingRoles {
+			roleMap[r.ID] = r
+		}
+		seedRoles := []map[string]any{
+			{"name": "superadmin", "label": "Super Admin", "permissions": catalog.AllPermissionKeys(), "isSystem": true},
+			{"name": "admin", "label": "Admin", "permissions": []string{"dashboard", "users.read", "users.create", "users.update", "orders.read", "orders.update", "logs"}, "isSystem": true},
+			{"name": "scanner", "label": "Scanner", "permissions": []string{"scan"}, "isSystem": true},
+			{"name": "user", "label": "Pengguna", "permissions": []string{}, "isSystem": true},
+			{"name": "manajer", "label": "Manajer", "permissions": []string{"dashboard", "users.read", "orders.read", "logs", "revenue"}, "isSystem": false},
+			{"name": "cs-loket", "label": "Customer Service", "permissions": []string{"dashboard", "users.read", "users.update", "orders.read", "orders.update", "logs"}, "isSystem": false},
+			{"name": "scanner-cadangan", "label": "Scanner Cadangan", "permissions": []string{"scan"}, "isSystem": false},
+		}
+		for _, sr := range seedRoles {
+			name := Str(sr["name"])
+			existing, exists := roleMap[name]
+			if !exists {
+				sr["createdAt"] = NowISO()
+				_ = s.FS.SetDoc(ctx, "roles", name, sr)
+				continue
+			}
+			// Superadmin always holds full catalog; backfill empty system roles created manually.
+			curPerms := StringSlice(existing.Data["permissions"])
+			if name == "superadmin" && len(curPerms) != len(catalog.AllPermissionKeys()) {
+				existing.Data["permissions"] = catalog.AllPermissionKeys()
+				_ = s.FS.SetDoc(ctx, "roles", name, existing.Data)
+			} else if Bool(sr["isSystem"]) && name != "user" && len(curPerms) == 0 {
+				existing.Data["permissions"] = sr["permissions"]
+				_ = s.FS.SetDoc(ctx, "roles", name, existing.Data)
+			}
+		}
+	}
+	_ = s.LoadRoles(ctx)
+
+	// 3. Default users (superadmin, admin, scanners)
+	existingUsers, err := s.FS.ListDocs(ctx, "users")
+	if err == nil {
+		byEmail := make(map[string]*firestore.Doc, len(existingUsers))
+		maxID := 0
+		for i := range existingUsers {
+			u := &existingUsers[i]
+			byEmail[strings.ToLower(Str(u.Data["email"]))] = u
+			if id := Int(u.Data["id"]); id > maxID {
+				maxID = id
+			}
+		}
+		// Backfill numeric id if any manually-created Firestore user lacks one
+		for _, u := range existingUsers {
+			if Int(u.Data["id"]) == 0 {
+				maxID++
+				u.Data["id"] = maxID
+				_ = s.FS.SetDoc(ctx, "users", u.ID, u.Data)
+			}
+		}
+		adminHash := SHA256Hex("admin123")
+		scannerHash := SHA256Hex("scan123")
+		defaultUsers := []map[string]any{
+			{"name": "Super Admin", "email": "superadmin.nurdin@tmii.id", "whatsapp": "081200000000", "passwordHash": adminHash, "role": "superadmin"},
+			{"name": "Gerbang 1", "email": "gerbang1@tmii.id", "whatsapp": "081200000001", "passwordHash": scannerHash, "role": "scanner"},
+			{"name": "Pintu Istana Boneka", "email": "istana@tmii.id", "whatsapp": "081200000002", "passwordHash": scannerHash, "role": "scanner"},
+			{"name": "Admin", "email": "admin.nurdin@tmii.id", "whatsapp": "081200000003", "passwordHash": adminHash, "role": "admin"},
+		}
+		for _, du := range defaultUsers {
+			email := Str(du["email"])
+			if existing, ok := byEmail[email]; ok {
+				if Str(existing.Data["passwordHash"]) == "" {
+					existing.Data["passwordHash"] = du["passwordHash"]
+					_ = s.FS.SetDoc(ctx, "users", existing.ID, existing.Data)
+					log.Printf("Password hash bawaan dilengkapi di Firestore: %s", email)
+				}
+				continue
+			}
+			maxID++
+			du["id"] = maxID
+			du["mustChangePassword"] = false
+			du["createdAt"] = NowISO()
+			_ = s.FS.SetDoc(ctx, "users", email, du)
+			log.Printf("Akun bawaan dibuat di Firestore: %s", email)
+		}
+	}
+
+	// 4. Example orders (only if orders collection is empty)
+	existingOrders, err := s.FS.ListDocs(ctx, "orders")
+	if err == nil && len(existingOrders) == 0 {
+		now := NowISO()
+		examples := []map[string]any{
+			{
+				"code": "TMII-2026-0001", "ownerEmail": "", "status": "unpaid", "date": catalog.DefaultVisitDate,
+				"adults": 2, "children": 1,
+				"items":         []map[string]any{{"id": "tiket-masuk", "qty": 3}, {"id": "anjungan", "qty": 3}},
+				"buyer":         map[string]any{"name": "Pengguna contoh", "whatsapp": "081200000000", "email": "nama@email.com"},
+				"paymentMethod": "qris", "serviceFee": catalog.ServiceFee,
+				"emailStatus": "Belum dikirim, menunggu pembayaran", "isExample": true, "createdAt": now, "paidAt": nil,
+			},
+			{
+				"code": "TMII-2026-0000", "ownerEmail": "", "status": "paid", "date": catalog.DefaultVisitDate,
+				"adults": 2, "children": 1,
+				"items":         []map[string]any{{"id": "tiket-masuk", "qty": 3}, {"id": "kereta-gantung", "qty": 3}},
+				"buyer":         map[string]any{"name": "Pengguna contoh", "whatsapp": "081200000000", "email": "nama@email.com"},
+				"paymentMethod": "qris", "serviceFee": catalog.ServiceFee,
+				"emailStatus": "Terkirim ke email pemesan (contoh)", "isExample": true, "createdAt": now, "paidAt": now,
+			},
+			{
+				"code": "TMII-2026-0002", "ownerEmail": "", "status": "paid", "date": "2026-12-27",
+				"adults": 2, "children": 2,
+				"items":         []map[string]any{{"id": "paket-keluarga", "qty": 1}},
+				"buyer":         map[string]any{"name": "Pengguna contoh", "whatsapp": "081200000000", "email": "nama@email.com"},
+				"paymentMethod": "ewallet", "serviceFee": catalog.ServiceFee,
+				"emailStatus": "Terkirim ke email pemesan (contoh)", "isExample": true, "createdAt": now, "paidAt": now,
+			},
+		}
+		for _, ord := range examples {
+			code := Str(ord["code"])
+			_ = s.FS.SetDoc(ctx, "orders", code, ord)
+			if Str(ord["status"]) == "paid" {
+				_, _ = s.EnsureTicketForOrder(ctx, ord)
+			}
+		}
+		log.Println("3 pesanan contoh dibuat di Firestore.")
+	}
+
+	return nil
+}
+
+func (s *Store) LoadRoles(ctx context.Context) error {
+	docs, err := s.FS.ListDocs(ctx, "roles")
+	if err != nil {
+		return err
+	}
+	m := make(map[string]map[string]any, len(docs))
+	for _, d := range docs {
+		m[d.ID] = d.Data
+	}
+	s.roleMu.Lock()
+	s.roleCache = m
+	s.roleMu.Unlock()
+	return nil
+}
+
+func (s *Store) GetRolesSnapshot(ctx context.Context) map[string]map[string]any {
+	s.roleMu.RLock()
+	has := len(s.roleCache) > 0
+	s.roleMu.RUnlock()
+	if !has {
+		_ = s.LoadRoles(ctx)
+	}
+	s.roleMu.RLock()
+	defer s.roleMu.RUnlock()
+	out := make(map[string]map[string]any, len(s.roleCache))
+	for k, v := range s.roleCache {
+		out[k] = v
+	}
+	return out
+}
+
+func (s *Store) PermissionsFor(ctx context.Context, roleName string) []string {
+	roles := s.GetRolesSnapshot(ctx)
+	r, ok := roles[roleName]
+	if !ok {
+		return []string{}
+	}
+	return StringSlice(r["permissions"])
+}
+
+func (s *Store) HasPerm(ctx context.Context, user map[string]any, perm string) bool {
+	if user == nil {
+		return false
+	}
+	role := Str(user["role"])
+	if role == "" {
+		role = "user"
+	}
+	for _, p := range s.PermissionsFor(ctx, role) {
+		if p == perm {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) HasAnyAdminPerm(ctx context.Context, user map[string]any) bool {
+	if user == nil {
+		return false
+	}
+	role := Str(user["role"])
+	if role == "" {
+		role = "user"
+	}
+	return len(s.PermissionsFor(ctx, role)) > 0
+}
+
+func (s *Store) PublicUser(ctx context.Context, user map[string]any) map[string]any {
+	role := Str(user["role"])
+	if role == "" {
+		role = "user"
+	}
+	return map[string]any{
+		"id":                 Int(user["id"]),
+		"name":               Str(user["name"]),
+		"email":              Str(user["email"]),
+		"whatsapp":           Str(user["whatsapp"]),
+		"role":               role,
+		"permissions":        s.PermissionsFor(ctx, role),
+		"mustChangePassword": Bool(user["mustChangePassword"]),
+	}
+}
+
+func (s *Store) FindUserByEmail(ctx context.Context, email string) (*firestore.Doc, error) {
+	clean := strings.ToLower(strings.TrimSpace(email))
+	if clean == "" {
+		return nil, firestore.ErrNotFound
+	}
+	// Primary key is email, but fall back to list scan if doc ID was created by UID.
+	if doc, err := s.FS.GetDoc(ctx, "users", clean); err == nil {
+		return doc, nil
+	}
+	docs, err := s.FS.ListDocs(ctx, "users")
+	if err != nil {
+		return nil, err
+	}
+	for i := range docs {
+		if strings.EqualFold(Str(docs[i].Data["email"]), clean) {
+			return &docs[i], nil
+		}
+	}
+	return nil, firestore.ErrNotFound
+}
+
+func (s *Store) FindUserByID(ctx context.Context, id int) (*firestore.Doc, error) {
+	docs, err := s.FS.ListDocs(ctx, "users")
+	if err != nil {
+		return nil, err
+	}
+	for i := range docs {
+		if Int(docs[i].Data["id"]) == id {
+			return &docs[i], nil
+		}
+	}
+	return nil, firestore.ErrNotFound
+}
+
+func (s *Store) NextUserID(ctx context.Context) int {
+	docs, err := s.FS.ListDocs(ctx, "users")
+	if err != nil {
+		return 1
+	}
+	maxID := 0
+	for _, d := range docs {
+		if id := Int(d.Data["id"]); id > maxID {
+			maxID = id
+		}
+	}
+	return maxID + 1
+}
+
+func (s *Store) ExpireStaleOrders(ctx context.Context) {
+	docs, err := s.FS.ListDocs(ctx, "orders")
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-PaymentWindow)
+	for _, d := range docs {
+		if Str(d.Data["status"]) != "unpaid" {
+			continue
+		}
+		created, err := time.Parse(time.RFC3339Nano, Str(d.Data["createdAt"]))
+		if err != nil {
+			created, err = time.Parse(time.RFC3339, Str(d.Data["createdAt"]))
+		}
+		if err == nil && created.Before(cutoff) {
+			d.Data["status"] = "cancelled"
+			_ = s.FS.SetDoc(ctx, "orders", d.ID, d.Data)
+		}
+	}
+}
+
+func (s *Store) FindTicketByOrderCode(ctx context.Context, orderCode string) (*firestore.Doc, error) {
+	docs, err := s.FS.ListDocs(ctx, "tickets")
+	if err != nil {
+		return nil, err
+	}
+	for i := range docs {
+		if strings.EqualFold(Str(docs[i].Data["orderCode"]), orderCode) {
+			return &docs[i], nil
+		}
+	}
+	return nil, firestore.ErrNotFound
+}
+
+func (s *Store) EnsureTicketForOrder(ctx context.Context, order map[string]any) (map[string]any, error) {
+	if order == nil || Str(order["status"]) != "paid" {
+		return nil, nil
+	}
+	code := Str(order["code"])
+	doc, err := s.FindTicketByOrderCode(ctx, code)
+	if err == nil && doc != nil {
+		if Str(doc.Data["scanCode"]) == "" {
+			doc.Data["scanCode"] = NewScanCode()
+			_ = s.FS.SetDoc(ctx, "tickets", doc.ID, doc.Data)
+		}
+		return doc.Data, nil
+	}
+	if err != nil && !errors.Is(err, firestore.ErrNotFound) {
+		return nil, err
+	}
+
+	tid := NewUUIDv4()
+	ticket := map[string]any{
+		"id":         tid,
+		"orderCode":  code,
+		"status":     "active",
+		"scanCode":   NewScanCode(),
+		"issuedAt":   NowISO(),
+		"redeemedAt": nil,
+		"redeemedBy": "",
+	}
+	if err := s.FS.SetDoc(ctx, "tickets", tid, ticket); err != nil {
+		return nil, err
+	}
+	return ticket, nil
+}
+
+func (s *Store) TicketPayload(order, ticket map[string]any, step *int64) map[string]any {
+	p := map[string]any{
+		"tid":  Str(ticket["id"]),
+		"code": Str(order["code"]),
+		"date": Str(order["date"]),
+		"a":    Int(order["adults"]),
+		"c":    Int(order["children"]),
+	}
+	if step != nil {
+		p["step"] = *step
+	}
+	return p
+}
+
+func (s *Store) DecorateOrder(ctx context.Context, raw map[string]any) map[string]any {
+	if raw == nil {
+		return nil
+	}
+	out := make(map[string]any, len(raw)+3)
+	for k, v := range raw {
+		out[k] = v
+	}
+	if Str(out["status"]) == "unpaid" {
+		if t, err := time.Parse(time.RFC3339Nano, Str(out["createdAt"])); err == nil {
+			out["expiresAt"] = t.Add(PaymentWindow).UTC().Format(time.RFC3339Nano)
+		}
+	}
+	if Str(out["status"]) == "paid" {
+		if ticket, err := s.EnsureTicketForOrder(ctx, out); err == nil && ticket != nil {
+			out["ticket"] = map[string]any{
+				"id":       Str(ticket["id"]),
+				"status":   Str(ticket["status"]),
+				"scanCode": Str(ticket["scanCode"]),
+			}
+			if qr, err := SignPayload(s.TicketSecret, s.TicketPayload(out, ticket, nil)); err == nil {
+				out["qrPayload"] = qr
+			}
+		}
+	}
+	return out
+}
+
+func (s *Store) MarkOrderPaid(ctx context.Context, code, methodLabel string) (map[string]any, error) {
+	doc, err := s.FS.GetDoc(ctx, "orders", code)
+	if err != nil {
+		return nil, err
+	}
+	if Str(doc.Data["status"]) != "unpaid" {
+		return doc.Data, nil
+	}
+	buyer, _ := doc.Data["buyer"].(map[string]any)
+	email := Str(buyer["email"])
+	emailStatus := fmt.Sprintf("Terkirim ke %s (simulasi versi contoh)", email)
+	if MailConfigured(s.Cfg) {
+		emailStatus = fmt.Sprintf("Mengirim e-tiket ke %s...", email)
+	}
+	doc.Data["status"] = "paid"
+	doc.Data["paidAt"] = NowISO()
+	doc.Data["emailStatus"] = emailStatus
+	if methodLabel != "" {
+		doc.Data["paymentMethod"] = methodLabel
+	}
+	if err := s.FS.SetDoc(ctx, "orders", code, doc.Data); err != nil {
+		return nil, err
+	}
+	decorated := s.DecorateOrder(ctx, doc.Data)
+	if MailConfigured(s.Cfg) {
+		go func(orderSnapshot map[string]any) {
+			bgCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			status := fmt.Sprintf("Terkirim ke %s", email)
+			if err := SendTicketEmail(s.Cfg, orderSnapshot); err != nil {
+				status = fmt.Sprintf("Gagal kirim ke %s: %s", email, err.Error())
+			}
+			if latest, err := s.FS.GetDoc(bgCtx, "orders", code); err == nil {
+				latest.Data["emailStatus"] = status
+				_ = s.FS.SetDoc(bgCtx, "orders", code, latest.Data)
+			}
+		}(decorated)
+	}
+	return decorated, nil
+}
+
+func (s *Store) MakeOrderCode(ctx context.Context) string {
+	existing := map[string]bool{}
+	if docs, err := s.FS.ListDocs(ctx, "orders"); err == nil {
+		for _, d := range docs {
+			existing[d.ID] = true
+		}
+	}
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	for {
+		code := fmt.Sprintf("TMII-2026-%d", 1000+rng.Intn(9000))
+		if !existing[code] {
+			return code
+		}
+	}
+}
+
+func SortOrdersDesc(orders []map[string]any) {
+	sort.Slice(orders, func(i, j int) bool {
+		return Str(orders[i]["createdAt"]) > Str(orders[j]["createdAt"])
+	})
+}

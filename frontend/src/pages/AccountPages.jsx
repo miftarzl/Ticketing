@@ -1,0 +1,307 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { OrderCard } from "../components/OrderCard";
+import { useApp } from "../context/AppContext";
+import { apiRequest, sha256, validateEmail, validateWhatsApp } from "../lib/api";
+
+export function LoginPage() {
+  const { setSession, toast } = useApp();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateEmail(email)) return toast("Periksa lagi alamat emailnya.", "error");
+    if (!password) return toast("Kata sandi belum diisi.", "error");
+    setLoading(true);
+    try {
+      const res = await apiRequest("/api/login", {
+        method: "POST",
+        body: { email: email.trim().toLowerCase(), passwordHash: await sha256(password) },
+      });
+      setSession("site", { token: res.token, user: res.user });
+      toast(`Selamat datang kembali, ${res.user.name.split(" ")[0]}.`);
+      navigate("/pesanan");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container" style={{ maxWidth: 480 }}>
+      <div className="card auth-card">
+        <h1>Masuk</h1>
+        <p className="muted">Masuk untuk melihat pesanan dan e-tiket kamu.</p>
+        <form onSubmit={handleSubmit}>
+          <div className="field">
+            <label htmlFor="login-email">Email</label>
+            <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="login-pass">Kata sandi</label>
+            <input id="login-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </div>
+          <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+            {loading ? "Masuk..." : "Masuk"}
+          </button>
+        </form>
+        <p className="small muted" style={{ marginTop: 14 }}>
+          <Link to="/lupa-sandi">Lupa kata sandi?</Link> | Belum punya akun? <Link to="/daftar">Daftar</Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function RegisterPage() {
+  const { setSession, toast } = useApp();
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [wa, setWa] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (name.trim().length < 2) return toast("Nama lengkap perlu diisi.", "error");
+    if (!validateEmail(email)) return toast("Periksa lagi alamat emailnya.", "error");
+    if (!validateWhatsApp(wa)) return toast("Nomor WhatsApp perlu diawali 08 dan berisi nomor yang benar.", "error");
+    if (password.length < 8) return toast("Kata sandi minimal 8 karakter.", "error");
+    if (password !== confirm) return toast("Pengulangan kata sandi belum sama.", "error");
+    setLoading(true);
+    try {
+      const res = await apiRequest("/api/register", {
+        method: "POST",
+        body: { name: name.trim(), email: email.trim().toLowerCase(), whatsapp: wa.trim(), passwordHash: await sha256(password) },
+      });
+      setSession("site", { token: res.token, user: res.user });
+      toast("Akun berhasil dibuat dan tersimpan di Firestore.");
+      navigate("/pesanan");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container" style={{ maxWidth: 480 }}>
+      <div className="card auth-card">
+        <h1>Daftar</h1>
+        <form onSubmit={handleSubmit}>
+          <div className="field"><label>Nama lengkap</label><input value={name} onChange={(e) => setName(e.target.value)} required /></div>
+          <div className="field"><label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+          <div className="field"><label>Nomor WhatsApp</label><input type="tel" value={wa} onChange={(e) => setWa(e.target.value)} required /></div>
+          <div className="field"><label>Kata sandi</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+          <div className="field"><label>Ulangi kata sandi</label><input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></div>
+          <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+            {loading ? "Mendaftar..." : "Daftar"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function ProfilePage() {
+  const { siteUser } = useApp();
+  if (!siteUser) {
+    return (
+      <div className="container">
+        <div className="card empty-state">
+          <h3>Belum masuk</h3>
+          <Link className="btn btn-primary" to="/masuk">Masuk</Link>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="container">
+      <div className="page-head"><h1>Profil saya</h1></div>
+      <div className="card card-pad">
+        <dl className="ticket-details">
+          <div><dt>Nama</dt><dd>{siteUser.name}</dd></div>
+          <div><dt>Email</dt><dd>{siteUser.email}</dd></div>
+          <div><dt>WhatsApp</dt><dd>{siteUser.whatsapp}</dd></div>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+export function OrdersPage() {
+  const { config, siteUser } = useApp();
+  const navigate = useNavigate();
+  const [orders, setOrders] = useState([]);
+  const [filter, setFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!config.accountsEnabled) {
+      navigate("/cek-pesanan", { replace: true });
+      return;
+    }
+    if (!siteUser) {
+      navigate("/masuk", { replace: true });
+      return;
+    }
+    apiRequest("/api/orders")
+      .then((res) => setOrders(res.orders || []))
+      .finally(() => setLoading(false));
+  }, [config.accountsEnabled, navigate, siteUser]);
+
+  const filtered =
+    filter === "unpaid"
+      ? orders.filter((o) => o.status === "unpaid")
+      : filter === "done"
+        ? orders.filter((o) => o.status === "paid")
+        : orders;
+
+  return (
+    <div className="container">
+      <div className="page-head">
+        <h1>Pesanan saya</h1>
+      </div>
+      <div className="tabs">
+        <button type="button" aria-selected={filter === "all"} onClick={() => setFilter("all")}>Semua</button>
+        <button type="button" aria-selected={filter === "unpaid"} onClick={() => setFilter("unpaid")}>Belum selesai</button>
+        <button type="button" aria-selected={filter === "done"} onClick={() => setFilter("done")}>Selesai</button>
+      </div>
+      {loading ? (
+        <div className="card card-pad"><p className="muted">Memuat pesanan...</p></div>
+      ) : filtered.length ? (
+        filtered.map((o) => (
+          <OrderCard
+            key={o.code}
+            order={o}
+            onOrderUpdated={(updated) => setOrders((prev) => prev.map((x) => (x.code === updated.code ? updated : x)))}
+          />
+        ))
+      ) : (
+        <div className="card empty-state">
+          <h3>Belum ada pesanan</h3>
+          <Link className="btn btn-accent" to="/tiket">Pesan tiket</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const { toast } = useApp();
+  const [email, setEmail] = useState("");
+  const [msg, setMsg] = useState("");
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateEmail(email)) return toast("Periksa lagi alamat emailnya.", "error");
+    try {
+      const res = await apiRequest("/api/password/forgot", { method: "POST", body: { email } });
+      setMsg(res.message || "Jika email terdaftar, tautan reset telah dikirim.");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+  return (
+    <div className="container" style={{ maxWidth: 480 }}>
+      <div className="card auth-card">
+        <h1>Lupa kata sandi</h1>
+        {msg ? <div className="alert alert-info">{msg}</div> : null}
+        <form onSubmit={handleSubmit}>
+          <div className="field"><label>Email terdaftar</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+          <button className="btn btn-primary btn-block" type="submit">Kirim tautan reset</button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token") || "";
+  const { toast } = useApp();
+  const [pass, setPass] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [done, setDone] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (pass.length < 8) return toast("Kata sandi minimal 8 karakter.", "error");
+    if (pass !== confirm) return toast("Pengulangan kata sandi belum sama.", "error");
+    try {
+      await apiRequest("/api/password/reset", { method: "POST", body: { token, passwordHash: await sha256(pass) } });
+      setDone(true);
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  return (
+    <div className="container" style={{ maxWidth: 480 }}>
+      <div className="card auth-card">
+        <h1>Reset kata sandi</h1>
+        {!token ? (
+          <div className="alert alert-error">Tautan reset ini tidak lengkap.</div>
+        ) : done ? (
+          <div className="alert alert-info">Kata sandi berhasil diganti. Silakan masuk kembali.</div>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="field"><label>Kata sandi baru</label><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} required /></div>
+            <div className="field"><label>Ulangi kata sandi baru</label><input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></div>
+            <button className="btn btn-primary btn-block" type="submit">Simpan kata sandi</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ChangePasswordPage() {
+  const { adminUser, setSession, toast } = useApp();
+  const navigate = useNavigate();
+  const [pass, setPass] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  useEffect(() => {
+    if (!adminUser) navigate("/admin-login", { replace: true });
+  }, [adminUser, navigate]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (pass.length < 6) return toast("Kata sandi minimal 6 karakter.", "error");
+    if (pass !== confirm) return toast("Pengulangan kata sandi belum sama.", "error");
+    try {
+      await apiRequest("/api/password/change", {
+        method: "POST",
+        body: { passwordHash: await sha256(pass) },
+        area: "admin",
+      });
+      const updated = { ...adminUser, mustChangePassword: false };
+      const stored = JSON.parse(localStorage.getItem("tmii-admin-session-v1") || "{}");
+      setSession("admin", { ...stored, user: updated });
+      toast("Kata sandi baru tersimpan.");
+      navigate(updated.role === "superadmin" ? "/admin" : updated.permissions?.includes("dashboard") ? "/panel" : "/scan", { replace: true });
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  return (
+    <div className="container" style={{ maxWidth: 480 }}>
+      <div className="card auth-card">
+        <h1>Buat kata sandi pribadi</h1>
+        <p className="muted">Sandi akunmu baru direset. Buat sandi pribadi sebelum melanjutkan.</p>
+        <form onSubmit={handleSubmit}>
+          <div className="field"><label>Kata sandi baru</label><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} required /></div>
+          <div className="field"><label>Ulangi kata sandi</label><input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></div>
+          <button className="btn btn-primary btn-block" type="submit">Simpan kata sandi</button>
+        </form>
+      </div>
+    </div>
+  );
+}

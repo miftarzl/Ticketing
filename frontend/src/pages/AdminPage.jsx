@@ -1,0 +1,597 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useApp } from "../context/AppContext";
+import { apiRequest, formatIDR, formatVisitDate, sha256 } from "../lib/api";
+
+export function AdminPage({ defaultTab = "overview" }) {
+  const { adminUser, hasPermission, logout, getOrderTotal, ticketById, toast } = useApp();
+  const navigate = useNavigate();
+
+  const [tab, setTab] = useState(defaultTab);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState(null);
+  const [overview, setOverview] = useState(null);
+  const [revenue, setRevenue] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [permCatalog, setPermCatalog] = useState([]);
+  const [scanLogs, setScanLogs] = useState([]);
+
+  const [userQuery, setUserQuery] = useState("");
+  const [orderQuery, setOrderQuery] = useState("");
+  const [modal, setModal] = useState(null); // { type: 'createUser'|'editUser'|'resetPass'|'editOrder'|'createRole'|'editRole', data }
+
+  useEffect(() => {
+    if (!adminUser) {
+      navigate("/admin-login", { replace: true });
+      return;
+    }
+    if (adminUser.mustChangePassword) {
+      navigate("/ganti-sandi", { replace: true });
+      return;
+    }
+  }, [adminUser, navigate]);
+
+  const loadAll = async () => {
+    if (!adminUser) return;
+    setLoading(true);
+    try {
+      const tasks = [];
+      if (hasPermission("dashboard", "admin")) {
+        tasks.push(apiRequest("/api/admin/stats", { area: "admin" }).then((r) => setStats(r.stats)));
+        tasks.push(apiRequest("/api/admin/overview", { area: "admin" }).then((r) => setOverview(r.overview)));
+      }
+      if (hasPermission("revenue", "admin")) {
+        tasks.push(apiRequest("/api/admin/revenue", { area: "admin" }).then((r) => setRevenue(r.revenue)));
+      }
+      if (hasPermission("users.read", "admin")) {
+        tasks.push(apiRequest("/api/admin/users", { area: "admin" }).then((r) => setUsers(r.users || [])));
+      }
+      if (hasPermission("orders.read", "admin")) {
+        tasks.push(apiRequest("/api/admin/orders", { area: "admin" }).then((r) => setOrders(r.orders || [])));
+      }
+      if (hasPermission("roles.manage", "admin") || hasPermission("users.read", "admin")) {
+        tasks.push(
+          apiRequest("/api/admin/roles", { area: "admin" }).then((r) => {
+            setRoles(r.roles || []);
+            setPermCatalog(r.catalog || []);
+          }),
+        );
+      }
+      if (hasPermission("logs", "admin")) {
+        tasks.push(apiRequest("/api/admin/scan-logs", { area: "admin" }).then((r) => setScanLogs(r.logs || [])));
+      }
+      await Promise.all(tasks);
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (adminUser) loadAll();
+  }, [adminUser]);
+
+  if (!adminUser) return null;
+
+  const exportRevenueCSV = () => {
+    if (!revenue) return;
+    const rows = [
+      ["Periode", "Pendapatan (IDR)"],
+      ["Hari ini", revenue.cards.today.total],
+      ["Minggu ini", revenue.cards.week.total],
+      ["Bulan ini", revenue.cards.month.total],
+      [],
+      ["Tiket", "Qty", "Pendapatan (IDR)"],
+      ...(revenue.perItem || []).map((i) => [i.name, i.qty, i.total]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "laporan-pendapatan-tmii.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Laporan pendapatan diunduh.");
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const q = userQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [u.name, u.email, u.whatsapp, u.role].join(" ").toLowerCase().includes(q);
+  });
+
+  const filteredOrders = orders.filter((o) => {
+    const q = orderQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [o.code, o.buyer?.name, o.buyer?.email, o.status, o.date].join(" ").toLowerCase().includes(q);
+  });
+
+  return (
+    <div className="admin-shell" style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
+      <aside className="admin-side" style={{ background: "var(--green-950)", color: "#fff", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="brand" style={{ color: "#fff" }}>
+          <span className="brand-mark">TM</span>
+          <span>TMII Panel</span>
+        </div>
+        <div className="small" style={{ opacity: 0.85 }}>
+          <div><strong>{adminUser.name}</strong></div>
+          <div>{adminUser.email}</div>
+          <div>Peran: {adminUser.role}</div>
+        </div>
+        <nav style={{ display: "grid", gap: 6 }}>
+          {hasPermission("dashboard", "admin") && (
+            <button className={`btn ${tab === "overview" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("overview")}>
+              Ringkasan
+            </button>
+          )}
+          {hasPermission("orders.read", "admin") && (
+            <button className={`btn ${tab === "orders" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("orders")}>
+              Pesanan
+            </button>
+          )}
+          {hasPermission("users.read", "admin") && (
+            <button className={`btn ${tab === "users" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("users")}>
+              Pengguna
+            </button>
+          )}
+          {hasPermission("roles.manage", "admin") && (
+            <button className={`btn ${tab === "roles" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("roles")}>
+              Peran & Izin
+            </button>
+          )}
+          {hasPermission("logs", "admin") && (
+            <button className={`btn ${tab === "logs" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("logs")}>
+              Log Pindai
+            </button>
+          )}
+          {hasPermission("scan", "admin") && (
+            <Link className="btn btn-outline" to="/scan" style={{ marginTop: 8 }}>
+              Buka Scanner Gerbang
+            </Link>
+          )}
+        </nav>
+        <div style={{ marginTop: "auto", display: "grid", gap: 8 }}>
+          <Link className="btn btn-ghost" style={{ color: "#fff", justifyContent: "flex-start" }} to="/">
+            Lihat situs utama
+          </Link>
+          <button
+            className="btn btn-outline"
+            type="button"
+            onClick={async () => {
+              await logout("admin");
+              navigate("/admin-login", { replace: true });
+            }}
+          >
+            Keluar
+          </button>
+        </div>
+      </aside>
+
+      <main style={{ padding: 28, background: "var(--cream)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <h1 style={{ margin: 0 }}>
+            {tab === "overview" && "Ringkasan Operasional"}
+            {tab === "orders" && "Kelola Pesanan"}
+            {tab === "users" && "Kelola Pengguna"}
+            {tab === "roles" && "Kelola Peran"}
+            {tab === "logs" && "Log Pemindaian"}
+          </h1>
+          <span className="status-tag status-paid">Firestore Terhubung</span>
+        </div>
+
+        {loading ? (
+          <div className="card card-pad"><p className="muted">Memuat data dari Firestore...</p></div>
+        ) : (
+          <>
+            {tab === "overview" && (
+              <div style={{ display: "grid", gap: 20 }}>
+                {stats && (
+                  <div className="stat-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
+                    <article className="card stat-card"><span>Pengguna terdaftar</span><strong>{stats.users}</strong></article>
+                    <article className="card stat-card"><span>Total pesanan</span><strong>{stats.orders}</strong></article>
+                    <article className="card stat-card"><span>Sudah dibayar</span><strong>{stats.paid}</strong></article>
+                    <article className="card stat-card"><span>Belum dibayar</span><strong>{stats.unpaid}</strong></article>
+                    {overview && (
+                      <>
+                        <article className="card stat-card"><span>Tiket terjual</span><strong>{overview.ticketsSold}</strong></article>
+                        <article className="card stat-card"><span>Pengunjung check-in</span><strong>{overview.checkins}</strong></article>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {revenue && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
+                    <article className="card stat-card"><span>Pendapatan hari ini</span><strong>{formatIDR(revenue.cards.today.total)}</strong></article>
+                    <article className="card stat-card"><span>Pendapatan minggu ini</span><strong>{formatIDR(revenue.cards.week.total)}</strong></article>
+                    <article className="card stat-card"><span>Pendapatan bulan ini</span><strong>{formatIDR(revenue.cards.month.total)}</strong></article>
+                    <article className="card stat-card export-card">
+                      <span>Laporan keuangan</span>
+                      <button className="btn btn-outline" type="button" onClick={exportRevenueCSV}>Unduh laporan (CSV)</button>
+                    </article>
+                  </div>
+                )}
+
+                {revenue?.perItem?.length > 0 && (
+                  <div className="card card-pad">
+                    <h3>Pendapatan per Tiket</h3>
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead><tr><th>Tiket</th><th>Terjual</th><th>Total Pendapatan</th></tr></thead>
+                        <tbody>
+                          {revenue.perItem.map((it) => (
+                            <tr key={it.id}><td>{it.name}</td><td>{it.qty}</td><td>{formatIDR(it.total)}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === "orders" && (
+              <div className="card card-pad">
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+                  <input
+                    type="search"
+                    placeholder="Cari kode, nama, email..."
+                    value={orderQuery}
+                    onChange={(e) => setOrderQuery(e.target.value)}
+                    style={{ padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 8, minWidth: 260 }}
+                  />
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr><th>Kode</th><th>Pemesan</th><th>Tiket</th><th>Tanggal</th><th>Status</th><th>Total</th><th>Aksi</th></tr>
+                    </thead>
+                    <tbody>
+                      {filteredOrders.map((o) => (
+                        <tr key={o.code}>
+                          <td><strong>{o.code}</strong></td>
+                          <td>{o.buyer?.name}<br /><span className="small muted">{o.buyer?.email}</span></td>
+                          <td>{(o.items || []).map((i) => `${i.qty}x ${ticketById(i.id)?.name || i.id}`).join(", ")}</td>
+                          <td>{formatVisitDate(o.date)}</td>
+                          <td>{o.status}</td>
+                          <td>{formatIDR(getOrderTotal(o))}</td>
+                          <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {hasPermission("orders.update", "admin") && (
+                              <button className="btn btn-outline" onClick={() => setModal({ type: "editOrder", data: { ...o } })}>Ubah</button>
+                            )}
+                            {hasPermission("orders.update", "admin") && o.status === "paid" && (
+                              <button
+                                className="btn btn-ghost"
+                                onClick={async () => {
+                                  try {
+                                    const r = await apiRequest(`/api/orders/${o.code}/resend-email`, { method: "POST", area: "admin" });
+                                    toast(`E-tiket dikirim ulang: ${r.order.emailStatus}`);
+                                    loadAll();
+                                  } catch (e) {
+                                    toast(e.message, "error");
+                                  }
+                                }}
+                              >
+                                Kirim ulang
+                              </button>
+                            )}
+                            {hasPermission("orders.delete", "admin") && (
+                              <button
+                                className="btn btn-ghost"
+                                onClick={async () => {
+                                  if (!window.confirm(`Hapus pesanan ${o.code}?`)) return;
+                                  try {
+                                    await apiRequest(`/api/admin/orders/${o.code}`, { method: "DELETE", area: "admin" });
+                                    toast("Pesanan dihapus.");
+                                    loadAll();
+                                  } catch (e) {
+                                    toast(e.message, "error");
+                                  }
+                                }}
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {tab === "users" && (
+              <div className="card card-pad">
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+                  <input
+                    type="search"
+                    placeholder="Cari nama, email, peran..."
+                    value={userQuery}
+                    onChange={(e) => setUserQuery(e.target.value)}
+                    style={{ padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 8, minWidth: 260 }}
+                  />
+                  {hasPermission("users.create", "admin") && (
+                    <button
+                      className="btn btn-primary"
+                      onClick={() => setModal({ type: "createUser", data: { name: "", email: "", whatsapp: "", role: "scanner", password: "" } })}
+                    >
+                      + Tambah akun
+                    </button>
+                  )}
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead><tr><th>ID</th><th>Nama</th><th>Email</th><th>WhatsApp</th><th>Peran</th><th>Aksi</th></tr></thead>
+                    <tbody>
+                      {filteredUsers.map((u) => (
+                        <tr key={u.email}>
+                          <td>{u.id}</td>
+                          <td>{u.name}</td>
+                          <td>{u.email}</td>
+                          <td>{u.whatsapp}</td>
+                          <td><span className="status-tag status-paid">{u.role}</span></td>
+                          <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {hasPermission("users.update", "admin") && (
+                              <>
+                                <button className="btn btn-outline" onClick={() => setModal({ type: "editUser", data: { ...u } })}>Ubah</button>
+                                <button className="btn btn-ghost" onClick={() => setModal({ type: "resetPass", data: { ...u, password: "" } })}>Reset sandi</button>
+                              </>
+                            )}
+                            {hasPermission("users.delete", "admin") && u.email !== adminUser.email && (
+                              <button
+                                className="btn btn-ghost"
+                                onClick={async () => {
+                                  if (!window.confirm(`Hapus akun ${u.email}?`)) return;
+                                  try {
+                                    await apiRequest(`/api/admin/users/${u.id}`, { method: "DELETE", area: "admin" });
+                                    toast("Akun dihapus.");
+                                    loadAll();
+                                  } catch (e) {
+                                    toast(e.message, "error");
+                                  }
+                                }}
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {tab === "roles" && (
+              <div style={{ display: "grid", gap: 16 }}>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => setModal({ type: "createRole", data: { name: "", label: "", permissions: [] } })}
+                  >
+                    + Tambah peran
+                  </button>
+                </div>
+                {roles.map((r) => (
+                  <section key={r.name} className="card card-pad">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                      <div>
+                        <h3 style={{ margin: 0 }}>{r.label} ({r.name})</h3>
+                        <p className="small muted">{r.userCount} akun | {r.isSystem ? "Peran sistem" : "Peran kustom"}</p>
+                      </div>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        {r.name !== "superadmin" && (
+                          <button className="btn btn-outline" onClick={() => setModal({ type: "editRole", data: { ...r } })}>Ubah izin</button>
+                        )}
+                        {!r.isSystem && (
+                          <button
+                            className="btn btn-ghost"
+                            onClick={async () => {
+                              if (!window.confirm(`Hapus peran ${r.label}?`)) return;
+                              try {
+                                await apiRequest(`/api/admin/roles/${r.name}`, { method: "DELETE", area: "admin" });
+                                toast("Peran dihapus.");
+                                loadAll();
+                              } catch (e) {
+                                toast(e.message, "error");
+                              }
+                            }}
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+
+            {tab === "logs" && (
+              <div className="card card-pad">
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead><tr><th>Waktu</th><th>Hasil</th><th>Pesanan</th><th>Alasan</th><th>Perangkat</th><th>Petugas</th></tr></thead>
+                    <tbody>
+                      {scanLogs.map((l) => (
+                        <tr key={l.id || l.createdAt}>
+                          <td>{new Date(l.created_at || l.createdAt).toLocaleString("id-ID")}</td>
+                          <td>{l.result === "success" ? "Berhasil" : "Ditolak"}</td>
+                          <td>{l.orderCode || "-"}</td>
+                          <td>{l.reason || "-"}</td>
+                          <td>{l.scannerId || "-"}</td>
+                          <td>{l.officerEmail || "-"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {modal && (
+        <AdminModal
+          modal={modal}
+          roles={roles}
+          permCatalog={permCatalog}
+          onClose={() => setModal(null)}
+          onSaved={() => {
+            setModal(null);
+            loadAll();
+          }}
+          toast={toast}
+        />
+      )}
+    </div>
+  );
+}
+
+function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
+  const [form, setForm] = useState(modal.data);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (modal.type === "createUser") {
+        if ((form.password || "").length < 6) throw new Error("Kata sandi awal minimal 6 karakter.");
+        await apiRequest("/api/admin/users", {
+          method: "POST",
+          body: { ...form, passwordHash: await sha256(form.password) },
+          area: "admin",
+        });
+        toast("Akun baru dibuat.");
+      } else if (modal.type === "editUser") {
+        await apiRequest(`/api/admin/users/${form.id}`, {
+          method: "PUT",
+          body: { name: form.name, email: form.email, whatsapp: form.whatsapp, role: form.role },
+          area: "admin",
+        });
+        toast("Pengguna diperbarui.");
+      } else if (modal.type === "resetPass") {
+        if ((form.password || "").length < 6) throw new Error("Kata sandi sementara minimal 6 karakter.");
+        await apiRequest(`/api/admin/users/${form.id}/password`, {
+          method: "PUT",
+          body: { passwordHash: await sha256(form.password) },
+          area: "admin",
+        });
+        toast("Kata sandi direset.");
+      } else if (modal.type === "editOrder") {
+        await apiRequest(`/api/admin/orders/${form.code}`, {
+          method: "PUT",
+          body: { status: form.status, date: form.date, buyer: form.buyer },
+          area: "admin",
+        });
+        toast("Pesanan diperbarui.");
+      } else if (modal.type === "createRole") {
+        await apiRequest("/api/admin/roles", { method: "POST", body: form, area: "admin" });
+        toast("Peran baru dibuat.");
+      } else if (modal.type === "editRole") {
+        await apiRequest(`/api/admin/roles/${form.name}`, {
+          method: "PUT",
+          body: { label: form.label, permissions: form.permissions },
+          area: "admin",
+        });
+        toast("Peran diperbarui.");
+      }
+      onSaved();
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      style={{ position: "fixed", inset: 0, background: "rgb(14 58 38 / 0.45)", display: "grid", placeItems: "center", zIndex: 100, padding: 20 }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="dialog" style={{ position: "static", margin: 0, width: "min(500px, 100%)" }}>
+        <form className="dialog-inner" onSubmit={submit}>
+          {(modal.type === "createUser" || modal.type === "editUser") && (
+            <>
+              <h2>{modal.type === "createUser" ? "Tambah Akun" : "Ubah Pengguna"}</h2>
+              <div className="field"><label>Nama</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+              <div className="field"><label>Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></div>
+              <div className="field"><label>WhatsApp</label><input value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} /></div>
+              <div className="field">
+                <label>Peran</label>
+                <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                  {roles.map((r) => <option key={r.name} value={r.name}>{r.label}</option>)}
+                </select>
+              </div>
+              {modal.type === "createUser" && (
+                <div className="field"><label>Kata sandi awal</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
+              )}
+            </>
+          )}
+          {modal.type === "resetPass" && (
+            <>
+              <h2>Reset Sandi {form.email}</h2>
+              <div className="field"><label>Kata sandi sementara</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
+            </>
+          )}
+          {modal.type === "editOrder" && (
+            <>
+              <h2>Ubah Pesanan {form.code}</h2>
+              <div className="field">
+                <label>Status</label>
+                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                  <option value="unpaid">Belum dibayar</option>
+                  <option value="paid">Sudah dibayar</option>
+                  <option value="cancelled">Dibatalkan</option>
+                </select>
+              </div>
+              <div className="field"><label>Tanggal kunjungan</label><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
+            </>
+          )}
+          {(modal.type === "createRole" || modal.type === "editRole") && (
+            <>
+              <h2>{modal.type === "createRole" ? "Tambah Peran" : `Ubah Izin: ${form.label}`}</h2>
+              {modal.type === "createRole" && (
+                <div className="field"><label>Kode peran (huruf kecil & tanda hubung)</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+              )}
+              <div className="field"><label>Label peran</label><input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} required /></div>
+              <div className="field">
+                <label>Daftar Izin</label>
+                <div style={{ display: "grid", gap: 6, maxHeight: 220, overflowY: "auto" }}>
+                  {permCatalog.map((p) => (
+                    <label key={p.key} style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+                      <input
+                        type="checkbox"
+                        checked={(form.permissions || []).includes(p.key)}
+                        onChange={(e) => {
+                          const cur = form.permissions || [];
+                          setForm({
+                            ...form,
+                            permissions: e.target.checked ? [...cur, p.key] : cur.filter((x) => x !== p.key),
+                          });
+                        }}
+                      />
+                      <span>{p.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+          <div className="dialog-actions">
+            <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</button>
+            <button className="btn btn-outline" type="button" onClick={onClose}>Batal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
