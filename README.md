@@ -1,80 +1,168 @@
-# TMII Tiket
+# TMII Ticketing
 
-Situs pemesanan tiket Taman Mini Indonesia Indah dengan arsitektur terpisah: **Frontend React (Vite)** dan **Backend Go (Gin)** menggunakan **Cloud Firestore**.
+Aplikasi pemesanan tiket Taman Mini Indonesia Indah (TMII). Repository ini menyediakan dua implementasi pengembangan:
 
-## Tech Stack
+- **Implementasi utama:** frontend React/Vite dan backend Go/Gin dengan Google Cloud Firestore.
+- **Implementasi legacy:** situs statis dan server Node.js dengan SQLite.
 
-- **Frontend (`frontend/`):** React, Vite, React Router, Axios, `jspdf`, `qrcode`, `html5-qrcode`, `firebase`
-- **Backend (`backend/`):** Go (Gin), Firestore REST API v1, HMAC-SHA256 e-ticket, Midtrans Snap API, SMTP Email
-- **Database:** Google Cloud Firestore (`users`, `roles`, `orders`, `tickets`, `scan_logs`, `sessions`, `password_resets`, `activity_logs`, `settings`)
+Gunakan implementasi React + Go untuk pengembangan aktif.
+
+## Teknologi
+
+### React + Go
+
+- Frontend: React, Vite, React Router, Axios, jsPDF, QRCode, dan html5-qrcode
+- Backend: Go, Gin, Firestore REST API v1, HMAC-SHA256 untuk e-tiket, Midtrans Snap, dan SMTP
+- Database: Google Cloud Firestore
+
+### Node.js legacy
+
+- Server: Node.js dengan modul `node:http` dan `node:sqlite`
+- Frontend: HTML, CSS, dan JavaScript statis
+- Database: `data/tmii.db`
 
 ## Prasyarat
 
-- **Go** versi `1.19+` (pastikan `go env -w GO111MODULE=on`)
-- **Node.js** versi `20+`
+- Node.js 22 atau lebih baru untuk kedua varian frontend dan server legacy
+- npm
+- Go 1.19 atau lebih baru untuk backend Go
+- Project Google Cloud/Firestore untuk backend Go
 
-## Konfigurasi Environment
+## Menjalankan Implementasi Utama
 
-1. **Backend (`backend/.env`):** salin dari `backend/.env.example` dan sesuaikan:
-   - `FIREBASE_PROJECT_ID`: ID project Firebase (mis. `ticketing-e6a23`)
-   - `FIREBASE_CREDENTIALS_FILE`: path ke `serviceAccountKey.json` (opsional saat Firestore dalam test mode, wajib untuk produksi)
-   - `MIDTRANS_SERVER_KEY` & `MIDTRANS_CLIENT_KEY`: kunci Midtrans Sandbox (jika kosong, otomatis membaca `data/settings.json` bila ada)
-   - `TMII_MAIL_USER` & `TMII_MAIL_PASS`: akun SMTP Gmail (jika kosong, otomatis membaca `data/settings.json` bila ada)
-2. **Frontend (`frontend/.env`):** salin dari `frontend/.env.example` dan isi konfigurasi `VITE_FIREBASE_*`.
+1. Salin konfigurasi contoh:
 
-## Cara Menjalankan
+```powershell
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
+```
 
-Jalankan backend dan frontend di dua terminal terpisah:
+2. Isi `backend/.env`:
 
-**1. Backend Go (`http://localhost:8000`)**
+```dotenv
+PORT=8000
+FIREBASE_PROJECT_ID=your-firebase-project-id
+FIREBASE_API_KEY=your-firebase-web-api-key
+FIREBASE_CREDENTIALS_FILE=serviceAccountKey.json
+TMII_TICKET_SECRET=change-this-to-a-random-secret
+ACCOUNTS_ENABLED=true
+FRONTEND_URL=http://localhost:3000
+
+MIDTRANS_SERVER_KEY=your-midtrans-server-key
+MIDTRANS_CLIENT_KEY=your-midtrans-client-key
+MIDTRANS_IS_PRODUCTION=false
+
+TMII_MAIL_USER=your-email@example.com
+TMII_MAIL_PASS=your-email-app-password
+TMII_MAIL_HOST=smtp.gmail.com
+TMII_MAIL_PORT=465
+```
+
+Jika memakai service account, letakkan berkas JSON di `backend/serviceAccountKey.json` atau isi `FIREBASE_CREDENTIALS_FILE` dengan path yang valid. Jangan memasukkan berkas kredensial ke Git.
+
+3. Isi `frontend/.env` dengan konfigurasi web Firebase yang sesuai:
+
+```dotenv
+VITE_API_BASE_URL=
+VITE_FIREBASE_API_KEY=your-firebase-web-api-key
+VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your-firebase-project-id
+VITE_FIREBASE_STORAGE_BUCKET=your-project.appspot.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=your-messaging-sender-id
+VITE_FIREBASE_APP_ID=your-app-id
+```
+
+4. Jalankan backend Go pada terminal pertama:
+
 ```powershell
 cd backend
+go mod download
 go run ./cmd/api
 ```
 
-**2. Frontend React (`http://localhost:3000`)**
+Backend tersedia di `http://localhost:8000`. Endpoint kesehatan: `http://localhost:8000/api/health`.
+
+5. Jalankan frontend pada terminal kedua:
+
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Lalu buka **http://localhost:3000** di browser. Request ke `/api/*` otomatis diteruskan ke backend Go di port `8000`.
+Buka `http://localhost:3000`. Vite meneruskan permintaan `/api/*` ke backend Go.
 
-## Akun Pengelola Bawaan
+## Perintah Pengembangan
 
-Masuk melalui halaman **`/admin-login`**:
+### Frontend
 
-- **Super Admin:** `superadmin.nurdin@tmii.id` / `admin123`
-- **Admin:** `admin.nurdin@tmii.id` / `admin123`
-- **Scanner Gerbang:** `gerbang1@tmii.id` / `scan123` dan `istana@tmii.id` / `scan123`
+```powershell
+cd frontend
+npm run dev
+npm run build
+npm run preview
+npm run lint
+npm test
+```
 
-*(Segera ganti kata sandi bawaan untuk pemakaian produksi.)*
+### Backend
 
-## Struktur Folder Utama
+```powershell
+cd backend
+go test ./...
+go build ./cmd/api
+```
+
+## Menjalankan Implementasi Legacy
+
+Terminal legacy memakai halaman HTML dan API Node.js:
+
+```powershell
+npm install
+npm start
+```
+
+Server legacy tersedia di `http://localhost:3000` dan menyimpan data lokal di `data/tmii.db`.
+
+Konfigurasi Midtrans dan SMTP dapat diatur melalui environment variable yang sama seperti backend Go. Jika environment variable tidak tersedia, server legacy juga dapat membaca `data/settings.json`.
+
+## Akun Pengelola Seed
+
+Backend Go membuat akun pengelola bawaan saat startup jika akun belum ada:
+
+| Peran | Email | Kata sandi bawaan |
+|---|---|---|
+| Super Admin | `superadmin.nurdin@tmii.id` | `admin123` |
+| Admin | `admin.nurdin@tmii.id` | `admin123` |
+| Scanner | `gerbang1@tmii.id` | `scan123` |
+| Scanner | `istana@tmii.id` | `scan123` |
+
+Masuk melalui `/admin-login`. Ganti semua kata sandi bawaan sebelum memakai aplikasi secara produksi.
+
+## Struktur Utama
 
 ```text
 Ticketing/
-├── backend/                # Server Go (Gin) + Firestore REST client
-│   ├── cmd/api/main.go
-│   ├── internal/
-│   │   ├── catalog/        # Katalog tiket, wahana, metode pembayaran, izin peran
-│   │   ├── config/         # Pembacaan .env & fallback settings.json
-│   │   ├── firestore/      # Firestore REST v1 client + atomic commit
-│   │   ├── handlers/       # Auth, Orders, Midtrans, Tickets/Scan, Admin
-│   │   ├── middleware/     # CORS
-│   │   └── services/       # Seed Firestore, HMAC QR crypto, SMTP mailer
+├── backend/                 # Backend Go/Gin dan integrasi Firestore
+│   ├── cmd/api/             # Entry point server
+│   ├── internal/            # Konfigurasi, Firestore, handler, middleware, dan service
 │   ├── .env.example
 │   └── go.mod
-├── frontend/               # Aplikasi React + Vite
-│   ├── public/assets/      # Gambar kawasan, wahana, dan logo partner bayar
+├── frontend/                # Frontend React/Vite
+│   ├── public/
 │   ├── src/
-│   │   ├── components/     # Layout (Header, Footer, PaymentModal) & OrderCard
-│   │   ├── context/        # AppContext (config, catalog, cart, session, toast)
-│   │   ├── lib/            # api.js, firebase.js, pdfTicket.js
-│   │   ├── pages/          # Home, Tiket, Wahana, WahanaDetail, Pemesanan, CekPesanan, E-Tiket, Admin, Scan
-│   │   └── styles/         # tokens, base, layout, components, pages, responsive, print
 │   ├── .env.example
 │   └── package.json
-└── README.md
+├── src/                     # Modul implementasi situs legacy
+├── data/                    # Data SQLite dan pengaturan legacy
+├── server.js                # Server Node.js legacy
+├── package.json
+└── assets/                  # Aset gambar bersama
 ```
+
+## Produksi
+
+- Gunakan secret yang unik untuk `TMII_TICKET_SECRET`, Midtrans, SMTP, dan Firebase service account.
+- Jangan commit `.env`, service account JSON, atau berkas pembayaran pada repository.
+- Atur `MIDTRANS_IS_PRODUCTION=true` hanya setelah kredensial produksi tersedia.
+- Jalankan build frontend melalui `npm run build` dan servis folder `frontend/dist` dari hosting static atau reverse proxy.

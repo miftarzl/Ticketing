@@ -374,6 +374,9 @@ func (s *Store) NextUserID(ctx context.Context) int {
 }
 
 func (s *Store) ExpireStaleOrders(ctx context.Context) {
+	if s.FS == nil {
+		return
+	}
 	docs, err := s.FS.ListDocs(ctx, "orders")
 	if err != nil {
 		return
