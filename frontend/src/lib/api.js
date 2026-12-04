@@ -40,7 +40,9 @@ export async function apiRequest(path, { method = "GET", body, area = "site" } =
       throw new Error(err.response.data.error);
     }
     if (!err.response) {
-      throw new Error("Server Go belum jalan. Jalankan backend dulu di port 8000.");
+      const networkError = new Error("Server Go belum jalan. Jalankan backend dulu di port 8000.");
+      networkError.isNetworkError = true;
+      throw networkError;
     }
     throw new Error("Permintaan gagal.");
   }

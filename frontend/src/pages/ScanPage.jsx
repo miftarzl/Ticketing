@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import { useApp } from "../context/AppContext";
-import { apiRequest } from "../lib/api";
+import { apiRequest, todayJakarta } from "../lib/api";
+import {
+  createOfflineScanId,
+  findOfflineTicket,
+  getOfflineScanStorageKey,
+  loadOfflineScanState,
+  saveOfflineScanState,
+} from "../lib/offlineScan";
 
 export function ScanPage() {
   const { adminUser, hasPermission, logout, toast } = useApp();
@@ -10,6 +17,7 @@ export function ScanPage() {
 
   const canScan = hasPermission("scan", "admin");
   const canSeeLogs = hasPermission("logs", "admin");
+  const offlineStorageKey = getOfflineScanStorageKey(adminUser?.email);
 
   const [deviceId, setDeviceId] = useState(
     () => localStorage.getItem("tmii-scanner-id") || adminUser?.name || "gerbang-1",
@@ -22,9 +30,101 @@ export function ScanPage() {
   const [logs, setLogs] = useState([]);
   const [logSearch, setLogSearch] = useState("");
   const [logFilter, setLogFilter] = useState("");
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  const [offlineState, setOfflineState] = useState(() => loadOfflineScanState(offlineStorageKey));
+  const [offlineSyncing, setOfflineSyncing] = useState(false);
+  const [manifestLoading, setManifestLoading] = useState(false);
 
   const qrInstanceRef = useRef(null);
   const busyScanRef = useRef(false);
+  const syncingRef = useRef(false);
+  const syncPendingScansRef = useRef(() => {});
+
+  const updateOfflineState = useCallback((nextState) => {
+    const currentState = loadOfflineScanState(offlineStorageKey);
+    const updatedState = typeof nextState === "function" ? nextState(currentState) : nextState;
+    saveOfflineScanState(offlineStorageKey, updatedState);
+    setOfflineState(updatedState);
+  }, [offlineStorageKey]);
+
+  const refreshOfflineManifest = async () => {
+    if (!navigator.onLine) {
+      toast("Koneksi internet diperlukan untuk menyiapkan data tiket offline.", "error");
+      return;
+    }
+    setManifestLoading(true);
+    try {
+      const date = todayJakarta();
+      const result = await apiRequest(`/api/tickets/offline-manifest?date=${date}`, { area: "admin" });
+      updateOfflineState((current) => {
+        const manifests = Object.fromEntries(
+          Object.entries(current.manifests || {}).filter(
+            ([manifestDate, cached]) =>
+              Date.parse(cached.manifest?.expiresAt) > Date.now() ||
+              current.pendingScans.some((scan) => scan.visitDate === manifestDate),
+          ),
+        );
+        const scannedTicketIds = Object.fromEntries(
+          Object.entries(current.scannedTicketIds || {}).filter(
+            ([scanDate]) =>
+              scanDate === date || current.pendingScans.some((scan) => scan.visitDate === scanDate),
+          ),
+        );
+        manifests[date] = result;
+        return { ...current, manifest: result, manifests, scannedTicketIds };
+      });
+      toast(`${result.manifest.tickets.length} tiket hari ini disiapkan untuk pemindaian offline.`);
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setManifestLoading(false);
+    }
+  };
+
+  const syncPendingScans = useCallback(async () => {
+    if (!navigator.onLine || syncingRef.current || !offlineState.pendingScans.length) return;
+    const firstSyncable = offlineState.pendingScans.find((scan) => offlineState.manifests?.[scan.visitDate]);
+    if (!firstSyncable) {
+      toast("Data offline untuk check-in tertunda tidak ditemukan. Petugas perlu memeriksanya.", "error");
+      return;
+    }
+    const visitDate = firstSyncable.visitDate;
+    const manifest = offlineState.manifests?.[visitDate];
+    const batch = offlineState.pendingScans.filter((scan) => scan.visitDate === visitDate).slice(0, 30);
+    syncingRef.current = true;
+    setOfflineSyncing(true);
+    try {
+      const result = await apiRequest("/api/tickets/offline-sync", {
+        method: "POST",
+        body: {
+          manifest: manifest.signature,
+          scannerId: deviceId,
+          scans: batch,
+        },
+        area: "admin",
+      });
+      const syncedResults = result.results || [];
+      const syncedIds = new Set(syncedResults.map((item) => item.scanId));
+      updateOfflineState((current) => ({
+        ...current,
+        pendingScans: current.pendingScans.filter((item) => !syncedIds.has(item.scanId)),
+        syncResults: [...current.syncResults, ...syncedResults].slice(-100),
+      }));
+      const successful = syncedResults.filter((item) => item.ok).length;
+      const rejected = syncedResults.length - successful;
+      const logWarnings = syncedResults.filter((item) => item.warning).length;
+      const remaining = loadOfflineScanState(offlineStorageKey).pendingScans.length;
+      toast(
+        `${successful} check-in tersinkron${rejected ? `, ${rejected} perlu pemeriksaan petugas` : ""}${logWarnings ? `, ${logWarnings} log gagal disimpan` : ""}${remaining ? `. ${remaining} masih menunggu; lanjutkan setelah satu menit` : "."}`,
+        rejected || logWarnings ? "error" : "success",
+      );
+    } catch (err) {
+      toast(`Sinkronisasi belum berhasil: ${err.message}`, "error");
+    } finally {
+      syncingRef.current = false;
+      setOfflineSyncing(false);
+    }
+  }, [deviceId, offlineState, offlineStorageKey, updateOfflineState, toast]);
 
   useEffect(() => {
     if (!adminUser) {
@@ -32,7 +132,25 @@ export function ScanPage() {
     }
   }, [adminUser, navigate]);
 
-  const loadLogs = async () => {
+  useEffect(() => {
+    syncPendingScansRef.current = syncPendingScans;
+  }, [syncPendingScans]);
+
+  useEffect(() => {
+    const updateConnection = () => {
+      const online = navigator.onLine;
+      setIsOnline(online);
+      if (online) window.setTimeout(() => syncPendingScansRef.current(), 0);
+    };
+    window.addEventListener("online", updateConnection);
+    window.addEventListener("offline", updateConnection);
+    return () => {
+      window.removeEventListener("online", updateConnection);
+      window.removeEventListener("offline", updateConnection);
+    };
+  }, []);
+
+  const loadLogs = useCallback(async () => {
     if (!canSeeLogs) return;
     try {
       const res = await apiRequest("/api/admin/scan-logs", { area: "admin" });
@@ -40,11 +158,11 @@ export function ScanPage() {
     } catch {
       // ignore
     }
-  };
+  }, [canSeeLogs]);
 
   useEffect(() => {
     if (canScan && canSeeLogs) loadLogs();
-  }, [canScan, canSeeLogs]);
+  }, [canScan, canSeeLogs, loadLogs]);
 
   useEffect(() => {
     return () => {
@@ -71,10 +189,93 @@ export function ScanPage() {
     );
   }
 
+  const offlineManifestReady =
+    offlineState.manifest?.manifest?.date === todayJakarta();
+  const offlineSyncIssues = offlineState.syncResults
+    .filter((item) => !item.ok || item.warning)
+    .filter((item) => item.visitDate === todayJakarta())
+    .slice(-5);
+
+  const runOfflineValidation = (rawValue) => {
+    const currentState = loadOfflineScanState(offlineStorageKey);
+    const match = findOfflineTicket(rawValue, currentState.manifest);
+    if (!match) {
+      setScanResult({
+        ok: false,
+        message: "Tiket tidak ada atau data offline belum disiapkan untuk hari ini.",
+        checks: [],
+      });
+      toast("Tidak dapat mengizinkan masuk: sinkronkan data tiket saat online atau hubungi petugas.", "error");
+      return;
+    }
+
+    const ticketId = match.ticket.ticketId;
+    if (
+      currentState.pendingScans.some((scan) => scan.ticketId === ticketId) ||
+      currentState.syncResults.some((scan) => scan.ticketId === ticketId) ||
+      currentState.scannedTicketIds?.[currentState.manifest.manifest.date]?.includes(ticketId)
+    ) {
+      setScanResult({
+        ok: false,
+        message: "Tiket ini sudah dipindai pada perangkat ini.",
+        checks: [{ key: "duplicate", label: "Tiket belum pernah dipindai perangkat ini", ok: false }],
+        ticket: { id: ticketId, orderCode: match.ticket.orderCode, status: "check-in tercatat" },
+      });
+      toast("Tiket ini sudah dipindai pada perangkat ini.", "error");
+      return;
+    }
+
+    const scan = {
+      scanId: createOfflineScanId(),
+      ticketId,
+      visitDate: currentState.manifest.manifest.date,
+      scannedAt: new Date().toISOString(),
+      qrToken: match.qrToken,
+      scannerId: deviceId,
+    };
+    try {
+      updateOfflineState((current) => ({
+        ...current,
+        pendingScans: [...current.pendingScans, scan],
+        scannedTicketIds: {
+          ...current.scannedTicketIds,
+          [scan.visitDate]: [
+            ...(current.scannedTicketIds?.[scan.visitDate] || []),
+            ticketId,
+          ],
+        },
+      }));
+    } catch (err) {
+      setScanResult({
+        ok: false,
+        message: "Check-in tidak tersimpan pada perangkat.",
+        checks: [],
+      });
+      toast(`Tidak dapat menyimpan check-in offline: ${err.message}`, "error");
+      return;
+    }
+    setScanResult({
+      ok: true,
+      offlinePending: true,
+      message: "Tiket cocok dengan data tersinkron. Check-in tersimpan di perangkat dan menunggu sinkronisasi server.",
+      checks: [
+        { key: "manifest", label: "Tiket tercantum pada data offline bertanda tangan", ok: true },
+        { key: "date", label: "Tanggal kunjungan adalah hari ini", ok: true },
+        { key: "sync", label: "Check-in sudah dikonfirmasi server", ok: false, detail: "Menunggu koneksi dan sinkronisasi." },
+      ],
+      ticket: { id: ticketId, orderCode: match.ticket.orderCode, status: "menunggu sinkronisasi" },
+    });
+    toast("Tiket cocok. Check-in disimpan offline dan akan disinkronkan saat online.");
+  };
+
   const runValidation = async (rawValue) => {
     const clean = String(rawValue || "").trim();
     if (!clean) {
       toast("Isi token QR atau ID tiket dulu.", "error");
+      return;
+    }
+    if (!navigator.onLine) {
+      runOfflineValidation(clean);
       return;
     }
     setValidating(true);
@@ -92,7 +293,8 @@ export function ScanPage() {
       else toast(res.message || "Tiket ditolak.", "error");
       await loadLogs();
     } catch (err) {
-      toast(err.message, "error");
+      if (err.isNetworkError) runOfflineValidation(clean);
+      else toast(err.message, "error");
     } finally {
       setValidating(false);
     }
@@ -191,6 +393,29 @@ export function ScanPage() {
       <div className="two-column">
         <section className="card card-pad scanner-card">
           <h2>Pemindai Kamera & Manual</h2>
+          <div className={`alert ${isOnline ? "alert-info" : "alert-error"}`} role="status">
+            <strong>{isOnline ? "Online" : "Offline"}</strong>
+            <span>
+              {offlineManifestReady
+                ? ` Data offline tersedia: ${offlineState.manifest.manifest.tickets.length} tiket.`
+                : " Data tiket hari ini belum siap untuk mode offline."}
+            </span>
+            {offlineState.pendingScans.length > 0 && (
+              <span> {offlineState.pendingScans.length} check-in menunggu sinkronisasi.</span>
+            )}
+          </div>
+          {offlineSyncIssues.length > 0 && (
+            <div className="alert alert-error">
+              <strong>Hasil sinkronisasi perlu diperiksa:</strong>
+              <ul style={{ marginBottom: 0 }}>
+                {offlineSyncIssues.map((item, index) => (
+                  <li key={`${item.ticketId}-${index}`}>
+                    {item.ticketId}: {item.message || item.warning}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="field">
             <label htmlFor="scan-device">Nama gerbang / perangkat</label>
             <input
@@ -205,6 +430,24 @@ export function ScanPage() {
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+            <button
+              className="btn btn-outline"
+              type="button"
+              onClick={refreshOfflineManifest}
+              disabled={!isOnline || manifestLoading}
+            >
+              {manifestLoading ? "Menyiapkan..." : "Sinkronkan data tiket"}
+            </button>
+            {offlineState.pendingScans.length > 0 && (
+              <button
+                className="btn btn-outline"
+                type="button"
+                onClick={syncPendingScans}
+                disabled={!isOnline || offlineSyncing}
+              >
+                {offlineSyncing ? "Mengirim check-in..." : "Sinkronkan check-in"}
+              </button>
+            )}
             {!cameraOn ? (
               <button className="btn btn-primary" type="button" onClick={startCamera}>
                 Nyalakan kamera
@@ -259,6 +502,11 @@ export function ScanPage() {
                   <p style={{ margin: "6px 0 0" }}>
                     ID Tiket: {scanResult.ticket.id} | Pesanan: {scanResult.ticket.orderCode} | Status:{" "}
                     <strong>{scanResult.ticket.status}</strong>
+                  </p>
+                )}
+                {scanResult.offlinePending && (
+                  <p style={{ margin: "6px 0 0" }}>
+                    Check-in ini belum dikonfirmasi server. Jika konflik saat sinkronisasi, petugas perlu memeriksanya.
                   </p>
                 )}
               </div>

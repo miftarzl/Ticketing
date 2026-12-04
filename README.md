@@ -92,6 +92,12 @@ npm run dev
 
 Buka `http://localhost:3000`. Vite meneruskan permintaan `/api/*` ke backend Go.
 
+### Pemindaian saat koneksi terbatas
+
+Saat masih online, petugas scanner masuk ke `/scan` lalu pilih **Sinkronkan data tiket** untuk mengunduh daftar tiket aktif dan lunas hari itu. Jika koneksi terputus, halaman yang sudah dibuka dapat mencocokkan QR/kode pindai dan menyimpan check-in di perangkat. Check-in tersebut berstatus sementara sampai dikirim ke server saat koneksi pulih; konflik, seperti tiket yang sudah dipakai di gerbang lain, harus diperiksa petugas.
+
+Data tiket offline berlaku 72 jam dan hanya untuk tanggal kunjungan saat disiapkan. Pemindaian offline dapat mengizinkan masuk sebelum server mengonfirmasi, sehingga beberapa gerbang yang sama-sama offline tidak bisa mencegah tiket yang sama dipakai di gerbang berbeda. Gunakan perangkat scanner yang tepercaya, siapkan data sebelum koneksi putus, dan sinkronkan check-in sesegera mungkin. Aplikasi perlu pernah dibuka online pada browser/perangkat yang sama agar halaman pemindai tersimpan untuk dibuka kembali saat offline.
+
 ## Perintah Pengembangan
 
 ### Frontend

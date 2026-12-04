@@ -242,6 +242,284 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 	logAndReply(true, updated, orderData)
 }
 
+func (h *Handler) OfflineTicketManifest(c *gin.Context) {
+	ctx := c.Request.Context()
+	user := h.AuthUser(c)
+	if !h.Store.HasPerm(ctx, user, "scan") {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Data tiket offline hanya untuk petugas yang berizin memindai."})
+		return
+	}
+	if h.Store.FS == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Database tiket sedang tidak tersedia."})
+		return
+	}
+
+	visitDate := strings.TrimSpace(c.Query("date"))
+	parsedDate, err := time.Parse("2006-01-02", visitDate)
+	if err != nil || parsedDate.Format("2006-01-02") != visitDate || visitDate != services.TodayJakarta() {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data offline hanya dapat disiapkan untuk tanggal kunjungan hari ini."})
+		return
+	}
+
+	orders, err := h.Store.FS.ListDocs(ctx, "orders")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat pesanan untuk pemindaian offline."})
+		return
+	}
+	paidOrders := make(map[string]map[string]any, len(orders))
+	for _, order := range orders {
+		if services.Str(order.Data["status"]) == "paid" && services.Str(order.Data["date"]) == visitDate {
+			paidOrders[order.ID] = order.Data
+		}
+	}
+
+	tickets, err := h.Store.FS.ListDocs(ctx, "tickets")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat tiket untuk pemindaian offline."})
+		return
+	}
+	entries := make([]map[string]any, 0)
+	for _, ticket := range tickets {
+		orderCode := services.Str(ticket.Data["orderCode"])
+		if services.Str(ticket.Data["status"]) != "active" || paidOrders[orderCode] == nil {
+			continue
+		}
+		ticketID := services.Str(ticket.Data["id"])
+		if ticketID == "" {
+			ticketID = ticket.ID
+		}
+		entries = append(entries, map[string]any{
+			"ticketId":  ticketID,
+			"orderCode": orderCode,
+			"scanCode":  services.Str(ticket.Data["scanCode"]),
+		})
+	}
+
+	generatedAt := time.Now().UTC()
+	expiresAt := generatedAt.Add(72 * time.Hour)
+	manifest := map[string]any{
+		"date":        visitDate,
+		"generatedAt": generatedAt.Format(time.RFC3339Nano),
+		"expiresAt":   expiresAt.Format(time.RFC3339Nano),
+		"tickets":     entries,
+	}
+	token, err := services.SignPayload(h.Store.TicketSecret, manifest)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menandatangani data tiket offline."})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"manifest": manifest, "signature": token})
+}
+
+func (h *Handler) SyncOfflineScans(c *gin.Context) {
+	ctx := c.Request.Context()
+	user := h.AuthUser(c)
+	if !h.Store.HasPerm(ctx, user, "scan") {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Sinkronisasi hanya untuk petugas yang berizin memindai."})
+		return
+	}
+	if h.Store.FS == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Database tiket sedang tidak tersedia."})
+		return
+	}
+
+	var body struct {
+		Manifest  string `json:"manifest"`
+		ScannerID string `json:"scannerId"`
+		Scans     []struct {
+			ScanID    string `json:"scanId"`
+			TicketID  string `json:"ticketId"`
+			ScannedAt string `json:"scannedAt"`
+			QRToken   string `json:"qrToken"`
+			ScannerID string `json:"scannerId"`
+		} `json:"scans"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || len(body.Scans) == 0 || len(body.Scans) > 30 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Permintaan sinkronisasi tidak valid (maksimal 30 tiket per kiriman)."})
+		return
+	}
+
+	manifest, validManifest := services.VerifyToken(h.Store.TicketSecret, body.Manifest)
+	if !validManifest {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tanda tangan data tiket offline tidak valid."})
+		return
+	}
+	visitDate := services.Str(manifest["date"])
+	generatedAt, generatedErr := time.Parse(time.RFC3339Nano, services.Str(manifest["generatedAt"]))
+	expiresAt, expiresErr := time.Parse(time.RFC3339Nano, services.Str(manifest["expiresAt"]))
+	now := time.Now()
+	if generatedErr != nil || expiresErr != nil || visitDate == "" || now.After(expiresAt) || generatedAt.After(now.Add(5*time.Minute)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data tiket offline sudah kedaluwarsa atau tidak valid. Sinkronkan ulang saat online."})
+		return
+	}
+
+	manifestEntries, ok := manifest["tickets"].([]any)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Daftar tiket pada data offline tidak valid."})
+		return
+	}
+	allowedTickets := make(map[string]bool, len(manifestEntries))
+	for _, rawEntry := range manifestEntries {
+		entry, ok := rawEntry.(map[string]any)
+		if ok {
+			id := services.Str(entry["ticketId"])
+			if id != "" {
+				allowedTickets[id] = true
+			}
+		}
+	}
+
+	scannerID := strings.TrimSpace(body.ScannerID)
+	if scannerID == "" {
+		scannerID = "web"
+	}
+	if len(scannerID) > 40 {
+		scannerID = scannerID[:40]
+	}
+	officerEmail := services.Str(user["email"])
+
+	h.scanMu.Lock()
+	recent := make([]time.Time, 0, len(h.scanAttempts[officerEmail])+len(body.Scans))
+	for _, scanned := range h.scanAttempts[officerEmail] {
+		if now.Sub(scanned) < time.Minute {
+			recent = append(recent, scanned)
+		}
+	}
+	if len(recent)+len(body.Scans) > 30 {
+		h.scanMu.Unlock()
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Batas sinkronisasi 30 tiket per menit tercapai. Coba lagi sebentar."})
+		return
+	}
+	for range body.Scans {
+		recent = append(recent, now)
+	}
+	h.scanAttempts[officerEmail] = recent
+	h.scanMu.Unlock()
+
+	results := make([]gin.H, 0, len(body.Scans))
+	for _, scan := range body.Scans {
+		result := gin.H{
+			"scanId":    scan.ScanID,
+			"ticketId":  scan.TicketID,
+			"scannedAt": scan.ScannedAt,
+			"visitDate": visitDate,
+			"ok":        false,
+		}
+		reason := ""
+		scanScannerID := strings.TrimSpace(scan.ScannerID)
+		if scanScannerID == "" {
+			scanScannerID = scannerID
+		}
+		if len(scanScannerID) > 40 {
+			scanScannerID = scanScannerID[:40]
+		}
+		scannedAt, timeErr := time.Parse(time.RFC3339Nano, scan.ScannedAt)
+		if !allowedTickets[scan.TicketID] {
+			reason = "Tiket tidak ada pada data offline yang ditandatangani."
+		} else if scan.ScanID == "" || len(scan.ScanID) > 128 {
+			reason = "ID pemindaian offline tidak valid."
+		} else if timeErr != nil || scannedAt.Before(generatedAt) || scannedAt.After(now.Add(5*time.Minute)) ||
+			scannedAt.In(time.FixedZone("WIB", 7*3600)).Format("2006-01-02") != visitDate {
+			reason = "Waktu pemindaian tidak cocok dengan tanggal kunjungan."
+		} else if strings.TrimSpace(scan.QRToken) != "" && !validOfflineQR(h.Store.TicketSecret, scan.QRToken, scan.TicketID, visitDate, scannedAt) {
+			reason = "Tanda tangan atau waktu QR tiket tidak valid."
+		} else if h.Store.FS == nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Database tiket sedang tidak tersedia."})
+			return
+		} else {
+			ticketDoc, err := h.Store.FS.GetDoc(ctx, "tickets", scan.TicketID)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memeriksa tiket saat sinkronisasi."})
+				return
+			}
+			orderCode := services.Str(ticketDoc.Data["orderCode"])
+			orderDoc, err := h.Store.FS.GetDoc(ctx, "orders", orderCode)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memeriksa pesanan saat sinkronisasi."})
+				return
+			}
+			switch {
+			case services.Str(ticketDoc.Data["status"]) == "redeemed" &&
+				services.Str(ticketDoc.Data["offlineScanId"]) == scan.ScanID:
+				result["ok"] = true
+				result["message"] = "Check-in offline sebelumnya sudah tersinkron."
+			case services.Str(ticketDoc.Data["status"]) != "active":
+				reason = "Tiket sudah digunakan atau tidak lagi aktif."
+			case services.Str(orderDoc.Data["status"]) != "paid":
+				reason = "Pesanan belum dibayar."
+			case services.Str(orderDoc.Data["date"]) != visitDate:
+				reason = "Tanggal pesanan tidak cocok dengan data offline."
+			default:
+				err = h.Store.FS.UpdateIfUnchanged(ctx, "tickets", ticketDoc.ID, ticketDoc.UpdateTime, map[string]any{
+					"status":        "redeemed",
+					"redeemedAt":    scannedAt.UTC().Format(time.RFC3339Nano),
+					"redeemedBy":    officerEmail,
+					"offlineScanId": scan.ScanID,
+				})
+				if err == firestore.ErrConflict {
+					reason = "Tiket sudah digunakan oleh pemindai lain."
+				} else if err != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan check-in offline."})
+					return
+				} else {
+					result["ok"] = true
+					result["message"] = "Check-in offline berhasil disinkronkan."
+				}
+			}
+			result["orderCode"] = orderCode
+		}
+
+		if reason != "" {
+			result["message"] = reason
+		}
+		logTime := services.NowISO()
+		if timeErr == nil {
+			logTime = scannedAt.UTC().Format(time.RFC3339Nano)
+		}
+		resultOK, _ := result["ok"].(bool)
+		resultStatus := "rejected"
+		if resultOK {
+			resultStatus = "success"
+		}
+		_, logErr := h.Store.FS.AddDoc(ctx, "scan_logs", map[string]any{
+			"ticketId":     scan.TicketID,
+			"orderCode":    result["orderCode"],
+			"result":       resultStatus,
+			"reason":       reason,
+			"scannerId":    scanScannerID,
+			"officerEmail": officerEmail,
+			"createdAt":    logTime,
+			"syncedAt":     services.NowISO(),
+			"offline":      true,
+		})
+		if logErr != nil {
+			result["warning"] = "Hasil check-in diproses, tetapi log pemindaian gagal disimpan."
+		}
+		results = append(results, result)
+	}
+	c.JSON(http.StatusOK, gin.H{"results": results})
+}
+
+func validOfflineQR(secret, token, ticketID, visitDate string, scannedAt time.Time) bool {
+	payload, ok := services.VerifyToken(secret, token)
+	if !ok || services.Str(payload["tid"]) != ticketID || services.Str(payload["date"]) != visitDate {
+		return false
+	}
+	stepValue, ok := payload["step"]
+	if !ok {
+		return true
+	}
+	if stepValue == nil {
+		return false
+	}
+	step := int64(services.Int(stepValue))
+	if value, ok := stepValue.(float64); ok {
+		step = int64(value)
+	}
+	scanStep := scannedAt.Unix() / 30
+	return step == scanStep || step == scanStep-1
+}
+
 func (h *Handler) ListScanLogs(c *gin.Context) {
 	ctx := c.Request.Context()
 	user := h.AuthUser(c)

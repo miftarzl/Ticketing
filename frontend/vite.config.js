@@ -8,6 +8,9 @@ export default defineConfig({
     react(),
     tailwindcss()
   ],
+  build: {
+    manifest: 'manifest.json'
+  },
   server: {
     port: 3000,
     proxy: {

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"ticketing-backend/internal/config"
 	"ticketing-backend/internal/services"
@@ -16,7 +17,7 @@ import (
 func setupTestRouter() *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	store := services.NewStore(nil, config.Config{
-		AccountsEnabled: false,
+		AccountsEnabled:   false,
 		MidtransClientKey: "SB-Mid-client-test",
 		MidtransServerKey: "SB-Mid-server-test",
 	})
@@ -69,5 +70,45 @@ func TestCreateOrderValidation(t *testing.T) {
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for empty cart, got %d", w.Code)
+	}
+}
+
+func TestValidOfflineQRChecksSignatureTicketDateAndScanTime(t *testing.T) {
+	const secret = "test-secret"
+	scannedAt := time.Date(2026, 12, 4, 10, 0, 0, 0, time.FixedZone("WIB", 7*3600))
+	step := scannedAt.Unix() / 30
+	token, err := services.SignPayload(secret, map[string]any{
+		"tid":  "ticket-123",
+		"date": "2026-12-04",
+		"step": step,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !validOfflineQR(secret, token, "ticket-123", "2026-12-04", scannedAt) {
+		t.Fatal("expected valid offline QR to be accepted")
+	}
+	staticToken, err := services.SignPayload(secret, map[string]any{
+		"tid":  "ticket-123",
+		"date": "2026-12-04",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !validOfflineQR(secret, staticToken, "ticket-123", "2026-12-04", scannedAt) {
+		t.Fatal("expected valid non-expiring QR payload to be accepted")
+	}
+	if validOfflineQR(secret, token, "other-ticket", "2026-12-04", scannedAt) {
+		t.Fatal("expected mismatched ticket ID to be rejected")
+	}
+	if validOfflineQR(secret, token, "ticket-123", "2026-12-05", scannedAt) {
+		t.Fatal("expected mismatched visit date to be rejected")
+	}
+	if validOfflineQR(secret, token, "ticket-123", "2026-12-04", scannedAt.Add(time.Minute)) {
+		t.Fatal("expected QR outside scan-time window to be rejected")
+	}
+	if validOfflineQR(secret, token+"x", "ticket-123", "2026-12-04", scannedAt) {
+		t.Fatal("expected invalid signature to be rejected")
 	}
 }

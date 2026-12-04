@@ -77,6 +77,8 @@ func main() {
 		api.POST("/payments/notification", h.MidtransNotification)
 
 		api.POST("/tickets/validate", h.ValidateTicket)
+		api.GET("/tickets/offline-manifest", h.OfflineTicketManifest)
+		api.POST("/tickets/offline-sync", h.SyncOfflineScans)
 
 		admin := api.Group("/admin")
 		{
