@@ -72,6 +72,43 @@ func (h *Handler) ListMyOrders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"orders": orders})
 }
 
+func (h *Handler) LookupOrders(c *gin.Context) {
+	ctx := c.Request.Context()
+	h.Store.ExpireStaleOrders(ctx)
+	contact := strings.ToLower(strings.TrimSpace(c.Query("contact")))
+	code := strings.ToUpper(strings.TrimSpace(c.Query("code")))
+	if contact == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Isi nomor WhatsApp atau email pemesan."})
+		return
+	}
+	cleanContactWA := strings.NewReplacer(" ", "", "-", "").Replace(contact)
+
+	docs, err := h.Store.FS.ListDocs(ctx, "orders")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat pesanan."})
+		return
+	}
+
+	orders := make([]map[string]any, 0)
+	for _, d := range docs {
+		if code != "" && !strings.EqualFold(d.ID, code) {
+			continue
+		}
+		buyer, _ := d.Data["buyer"].(map[string]any)
+		buyerEmail := strings.ToLower(services.Str(buyer["email"]))
+		buyerWA := strings.NewReplacer(" ", "", "-", "").Replace(services.Str(buyer["whatsapp"]))
+		if buyerEmail == contact || (cleanContactWA != "" && buyerWA == cleanContactWA) {
+			orders = append(orders, h.Store.DecorateOrder(ctx, d.Data))
+		}
+	}
+	if len(orders) == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Pesanan tidak ditemukan."})
+		return
+	}
+	services.SortOrdersDesc(orders)
+	c.JSON(http.StatusOK, gin.H{"orders": orders})
+}
+
 func (h *Handler) CreateOrder(c *gin.Context) {
 	ctx := c.Request.Context()
 	h.Store.ExpireStaleOrders(ctx)

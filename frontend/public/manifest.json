@@ -1,0 +1,17 @@
+{
+  "name": "TMII Tiket",
+  "short_name": "TMII Tiket",
+  "description": "Pesan tiket Taman Mini Indonesia Indah, bayar, dan simpan e-tiket.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#14532d",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -68,6 +68,7 @@ func main() {
 		api.POST("/password/change", h.ChangePassword)
 
 		api.GET("/orders", h.ListMyOrders)
+		api.GET("/orders/lookup", h.LookupOrders)
 		api.POST("/orders", h.CreateOrder)
 		api.GET("/orders/:code", h.GetOrder)
 		api.POST("/orders/:code/pay", h.PayOrder)
