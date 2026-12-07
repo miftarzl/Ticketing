@@ -87,10 +87,7 @@ export function AdminLoginPage() {
     <div className="admin-login-wrap">
       <div className="card admin-login-card">
         <div className="brand" style={{ marginBottom: 16 }}>
-          <span className="brand-mark" aria-hidden="true">
-            TM
-          </span>
-          <span>TMII Pengelola</span>
+          TMII Panel
         </div>
         <h1>Masuk Pengelola</h1>
         <p className="muted" style={{ marginBottom: 20 }}>

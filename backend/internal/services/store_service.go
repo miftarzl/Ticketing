@@ -399,6 +399,7 @@ func (s *Store) PublicUser(ctx context.Context, user map[string]any) map[string]
 		"permissions":        s.PermissionsFor(ctx, role),
 		"mustChangePassword": Bool(user["mustChangePassword"]),
 		"points":             s.ComputeLoyaltyPoints(ctx, email),
+		"allowedZone":        Str(user["allowedZone"]),
 	}
 }
 

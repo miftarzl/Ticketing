@@ -334,13 +334,14 @@ func (h *Handler) AdminListUsers(c *gin.Context) {
 	users := make([]map[string]any, 0, len(docs))
 	for _, d := range docs {
 		users = append(users, map[string]any{
-			"id":         services.Int(d.Data["id"]),
-			"name":       services.Str(d.Data["name"]),
-			"email":      services.Str(d.Data["email"]),
-			"whatsapp":   services.Str(d.Data["whatsapp"]),
-			"role":       services.Str(d.Data["role"]),
-			"created_at": services.Str(d.Data["createdAt"]),
-			"createdAt":  services.Str(d.Data["createdAt"]),
+			"id":          services.Int(d.Data["id"]),
+			"name":        services.Str(d.Data["name"]),
+			"email":       services.Str(d.Data["email"]),
+			"whatsapp":    services.Str(d.Data["whatsapp"]),
+			"role":        services.Str(d.Data["role"]),
+			"allowedZone": services.Str(d.Data["allowedZone"]),
+			"created_at":  services.Str(d.Data["createdAt"]),
+			"createdAt":   services.Str(d.Data["createdAt"]),
 		})
 	}
 	sort.Slice(users, func(i, j int) bool {
@@ -360,6 +361,7 @@ func (h *Handler) AdminCreateUser(c *gin.Context) {
 		PasswordHash string `json:"passwordHash"`
 		Password     string `json:"password"`
 		Role         string `json:"role"`
+		AllowedZone  string `json:"allowedZone"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "JSON tidak valid"})
@@ -399,6 +401,7 @@ func (h *Handler) AdminCreateUser(c *gin.Context) {
 		"whatsapp":           wa,
 		"passwordHash":       passHash,
 		"role":               role,
+		"allowedZone":        strings.TrimSpace(body.AllowedZone),
 		"mustChangePassword": false,
 		"createdAt":          now,
 	}
@@ -430,10 +433,11 @@ func (h *Handler) AdminUpdateUser(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Name     *string `json:"name"`
-		Whatsapp *string `json:"whatsapp"`
-		Email    *string `json:"email"`
-		Role     *string `json:"role"`
+		Name        *string `json:"name"`
+		Whatsapp    *string `json:"whatsapp"`
+		Email       *string `json:"email"`
+		Role        *string `json:"role"`
+		AllowedZone *string `json:"allowedZone"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "JSON tidak valid"})
@@ -486,6 +490,9 @@ func (h *Handler) AdminUpdateUser(c *gin.Context) {
 	targetDoc.Data["whatsapp"] = wa
 	targetDoc.Data["email"] = email
 	targetDoc.Data["role"] = role
+	if body.AllowedZone != nil {
+		targetDoc.Data["allowedZone"] = strings.TrimSpace(*body.AllowedZone)
+	}
 
 	if email != targetEmail {
 		_ = h.Store.FS.SetDoc(ctx, "users", email, targetDoc.Data)

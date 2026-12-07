@@ -22,6 +22,9 @@ export function ScanPage() {
   const [deviceId, setDeviceId] = useState(
     () => localStorage.getItem("tmii-scanner-id") || adminUser?.name || "gerbang-1",
   );
+  const [zone, setZone] = useState(
+    () => adminUser?.allowedZone || localStorage.getItem("tmii-scanner-zone") || "tiket-masuk",
+  );
   const [manualInput, setManualInput] = useState("");
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraStatus, setCameraStatus] = useState("Kamera belum aktif.");
@@ -281,8 +284,8 @@ export function ScanPage() {
     setValidating(true);
     try {
       const payload = clean.startsWith("T1.")
-        ? { token: clean, scannerId: deviceId }
-        : { ticketId: clean, scannerId: deviceId };
+        ? { token: clean, scannerId: deviceId, zone }
+        : { ticketId: clean, scannerId: deviceId, zone };
       const res = await apiRequest("/api/tickets/validate", {
         method: "POST",
         body: payload,
@@ -416,17 +419,40 @@ export function ScanPage() {
               </ul>
             </div>
           )}
-          <div className="field">
-            <label htmlFor="scan-device">Nama gerbang / perangkat</label>
-            <input
-              id="scan-device"
-              type="text"
-              value={deviceId}
-              onChange={(e) => {
-                setDeviceId(e.target.value);
-                localStorage.setItem("tmii-scanner-id", e.target.value);
-              }}
-            />
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="scan-device">Nama gerbang / perangkat</label>
+              <input
+                id="scan-device"
+                type="text"
+                value={deviceId}
+                onChange={(e) => {
+                  setDeviceId(e.target.value);
+                  localStorage.setItem("tmii-scanner-id", e.target.value);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="scan-zone">Lokasi / Wahana</label>
+              <select
+                id="scan-zone"
+                value={zone}
+                disabled={Boolean(adminUser?.allowedZone)}
+                onChange={(e) => {
+                  setZone(e.target.value);
+                  localStorage.setItem("tmii-scanner-zone", e.target.value);
+                }}
+              >
+                <option value="tiket-masuk">Tiket Masuk Gerbang</option>
+                <option value="anjungan">Anjungan Daerah</option>
+                <option value="museum-indonesia">Museum Indonesia</option>
+                <option value="kereta-gantung">Kereta Gantung</option>
+                <option value="teater-keong-mas">Teater IMAX Keong Mas</option>
+                <option value="sepeda-biasa">Sepeda Kayuh</option>
+                <option value="sepeda-listrik">Sepeda Listrik</option>
+                <option value="bebek-bebekan">Perahu Bebek-Bebekan</option>
+              </select>
+            </div>
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>

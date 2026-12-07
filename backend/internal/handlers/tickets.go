@@ -53,8 +53,17 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 		Token     string `json:"token"`
 		TicketID  string `json:"ticketId"`
 		ScannerID string `json:"scannerId"`
+		Zone      string `json:"zone"`
 	}
 	_ = c.ShouldBindJSON(&body)
+	zone := strings.TrimSpace(body.Zone)
+	if zone == "" {
+		zone = "tiket-masuk"
+	}
+	if allowed := services.Str(user["allowedZone"]); allowed != "" && allowed != zone {
+		c.JSON(http.StatusForbidden, gin.H{"error": fmt.Sprintf("Akun scanner ini hanya diizinkan memindai di zona: %s.", allowed)})
+		return
+	}
 	scannerID := strings.TrimSpace(body.ScannerID)
 	if scannerID == "" {
 		scannerID = "web"
@@ -180,6 +189,35 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 		Ok:    orderData != nil && services.Str(orderData["status"]) == "paid",
 	})
 
+	// Check entitlement: order must include the requested zone (or paket-keluarga for park/rides)
+	entitled := false
+	if orderData != nil {
+		if rawItems, ok := orderData["items"].([]any); ok {
+			for _, ri := range rawItems {
+				m, _ := ri.(map[string]any)
+				id := services.Str(m["id"])
+				if id == zone {
+					entitled = true
+					break
+				}
+				if id == "paket-keluarga" && (zone == "tiket-masuk" || zone == "anjungan" || zone == "museum-indonesia" || zone == "kereta-gantung" || zone == "teater-keong-mas") {
+					entitled = true
+					break
+				}
+			}
+		}
+	}
+	entitleDetail := ""
+	if !entitled {
+		entitleDetail = fmt.Sprintf("Pesanan ini tidak mencakup akses untuk %s", zone)
+	}
+	checks = append(checks, checkItem{
+		Key:    "entitlement",
+		Label:  "Tiket mencakup gerbang/wahana ini",
+		Ok:     entitled,
+		Detail: entitleDetail,
+	})
+
 	today := services.TodayJakarta()
 	tStatus := services.Str(ticketDoc.Data["status"])
 	if tStatus == "active" && orderData != nil && services.Str(orderData["date"]) < today {
@@ -188,25 +226,22 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 		_ = h.Store.FS.SetDoc(ctx, "tickets", ticketDoc.ID, ticketDoc.Data)
 	}
 
-	statusOk := tStatus == "active"
+	redeemedZones, _ := ticketDoc.Data["redeemedZones"].(map[string]any)
+	if redeemedZones == nil {
+		redeemedZones = map[string]any{}
+	}
+	_, alreadyInZone := redeemedZones[zone]
+	statusOk := tStatus != "expired" && !alreadyInZone
 	statusDetail := ""
 	if !statusOk {
-		if tStatus == "redeemed" {
-			redeemedAt := services.Str(ticketDoc.Data["redeemedAt"])
-			redeemedBy := services.Str(ticketDoc.Data["redeemedBy"])
-			if redeemedBy == "" {
-				redeemedBy = "petugas"
-			}
-			atText := ""
-			if redeemedAt != "" {
-				atText = " pada " + redeemedAt
-			}
-			statusDetail = fmt.Sprintf("Sudah ditukarkan%s oleh %s", atText, redeemedBy)
+		if alreadyInZone {
+			info, _ := redeemedZones[zone].(map[string]any)
+			statusDetail = fmt.Sprintf("Sudah dipakai di %s pada %s oleh %s", zone, services.Str(info["at"]), services.Str(info["by"]))
 		} else {
 			statusDetail = "Status: " + tStatus
 		}
 	}
-	checks = append(checks, checkItem{Key: "status", Label: "Status tiket masih aktif", Ok: statusOk, Detail: statusDetail})
+	checks = append(checks, checkItem{Key: "status", Label: "Belum pernah di-scan di gerbang/wahana ini", Ok: statusOk, Detail: statusDetail})
 
 	orderDate := ""
 	if orderData != nil {
@@ -226,10 +261,14 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 		}
 	}
 
+	redeemedZones[zone] = map[string]any{
+		"at": services.NowISO(),
+		"by": officerEmail,
+	}
 	err = h.Store.FS.UpdateIfUnchanged(ctx, "tickets", ticketDoc.ID, ticketDoc.UpdateTime, map[string]any{
-		"status":     "redeemed",
-		"redeemedAt": services.NowISO(),
-		"redeemedBy": officerEmail,
+		"redeemedZones": redeemedZones,
+		"redeemedAt":    services.NowISO(),
+		"redeemedBy":    officerEmail,
 	})
 	if err != nil {
 		checks = append(checks, checkItem{Key: "race", Label: "Tiket belum ditukarkan petugas lain", Ok: false})
