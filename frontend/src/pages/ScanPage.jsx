@@ -33,6 +33,18 @@ export function ScanPage() {
   const [logs, setLogs] = useState([]);
   const [logSearch, setLogSearch] = useState("");
   const [logFilter, setLogFilter] = useState("");
+  const [zoneSummary, setZoneSummary] = useState({ scannedToday: 0, expectedToday: 0 });
+
+  const loadZoneSummary = () => {
+    if (!canScan) return;
+    apiRequest(`/api/tickets/zone-summary?zone=${encodeURIComponent(zone)}`, { area: "admin" })
+      .then((res) => setZoneSummary({ scannedToday: res.scannedToday || 0, expectedToday: res.expectedToday || 0 }))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (canScan) loadZoneSummary();
+  }, [canScan, zone]);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [offlineState, setOfflineState] = useState(() => loadOfflineScanState(offlineStorageKey));
   const [offlineSyncing, setOfflineSyncing] = useState(false);
@@ -294,6 +306,7 @@ export function ScanPage() {
       setScanResult(res);
       if (res.ok) toast("Tiket sah. Pengunjung boleh masuk.");
       else toast(res.message || "Tiket ditolak.", "error");
+      loadZoneSummary();
       await loadLogs();
     } catch (err) {
       if (err.isNetworkError) runOfflineValidation(clean);
@@ -391,6 +404,17 @@ export function ScanPage() {
             Keluar ({adminUser.name})
           </button>
         </div>
+      </div>
+
+      <div className="stat-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 20 }}>
+        <article className="card stat-card">
+          <span>Scanned Visitors Today ({zone})</span>
+          <strong>{zoneSummary.scannedToday}</strong>
+        </article>
+        <article className="card stat-card">
+          <span>Expected Visitors Today ({zone})</span>
+          <strong>{zoneSummary.expectedToday}</strong>
+        </article>
       </div>
 
       <div className="two-column">

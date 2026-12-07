@@ -87,6 +87,7 @@ func main() {
 		api.POST("/payments/notification", h.MidtransNotification)
 
 		api.POST("/tickets/validate", h.ValidateTicket)
+		api.GET("/tickets/zone-summary", h.ScannerZoneSummary)
 		api.GET("/tickets/offline-manifest", h.OfflineTicketManifest)
 		api.POST("/tickets/offline-sync", h.SyncOfflineScans)
 
@@ -95,6 +96,7 @@ func main() {
 			admin.GET("/scan-logs", h.ListScanLogs)
 			admin.GET("/stats", h.AdminStats)
 			admin.GET("/overview", h.AdminOverview)
+			admin.GET("/visitors", h.AdminVisitors)
 			admin.GET("/revenue", h.AdminRevenue)
 
 			admin.GET("/users", h.AdminListUsers)

@@ -21,6 +21,8 @@ export function AdminPage({ defaultTab = "overview" }) {
   const [stockSlots, setStockSlots] = useState([]);
   const [savingStocks, setSavingStocks] = useState(false);
   const [rewards, setRewards] = useState([]);
+  const [visitorsReport, setVisitorsReport] = useState(null);
+  const [userGroup, setUserGroup] = useState("staff"); // staff | visitors
 
   const [userQuery, setUserQuery] = useState("");
   const [orderQuery, setOrderQuery] = useState("");
@@ -45,6 +47,7 @@ export function AdminPage({ defaultTab = "overview" }) {
       if (hasPermission("dashboard", "admin")) {
         tasks.push(apiRequest("/api/admin/stats", { area: "admin" }).then((r) => setStats(r.stats)));
         tasks.push(apiRequest("/api/admin/overview", { area: "admin" }).then((r) => setOverview(r.overview)));
+        tasks.push(apiRequest("/api/admin/visitors", { area: "admin" }).then((r) => setVisitorsReport(r)));
         tasks.push(
           apiRequest("/api/admin/stocks", { area: "admin" }).then((r) => {
             setStockItems(r.items || []);
@@ -112,9 +115,12 @@ export function AdminPage({ defaultTab = "overview" }) {
   };
 
   const filteredUsers = users.filter((u) => {
+    const isCustomer = (u.role || "user") === "user";
+    if (userGroup === "staff" && isCustomer) return false;
+    if (userGroup === "visitors" && !isCustomer) return false;
     const q = userQuery.trim().toLowerCase();
     if (!q) return true;
-    return [u.name, u.email, u.whatsapp, u.role].join(" ").toLowerCase().includes(q);
+    return [u.name, u.email, u.whatsapp, u.role, u.allowedZone].join(" ").toLowerCase().includes(q);
   });
 
   const filteredOrders = orders.filter((o) => {
@@ -272,6 +278,28 @@ export function AdminPage({ defaultTab = "overview" }) {
                         </div>
                       )}
                     </article>
+                  </div>
+                )}
+
+                {visitorsReport?.zones?.length > 0 && (
+                  <div className="card card-pad">
+                    <h3>Visitor Monitoring by Attraction ({visitorsReport.date})</h3>
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr><th>Attraction / Gate</th><th>Scanned Today</th><th>Expected Visitors (Paid Tickets)</th></tr>
+                        </thead>
+                        <tbody>
+                          {visitorsReport.zones.map((z) => (
+                            <tr key={z.id}>
+                              <td><strong>{z.name}</strong></td>
+                              <td>{z.scannedToday} visitors</td>
+                              <td>{z.expectedTotal} visitors</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
 
@@ -466,62 +494,107 @@ export function AdminPage({ defaultTab = "overview" }) {
 
             {tab === "users" && (
               <div className="card card-pad">
+                <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>
+                  <button type="button" aria-selected={userGroup === "staff"} onClick={() => setUserGroup("staff")}>
+                    Staff &amp; Scanners
+                  </button>
+                  <button type="button" aria-selected={userGroup === "visitors"} onClick={() => setUserGroup("visitors")}>
+                    Visitors / Customers
+                  </button>
+                </div>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
                   <input
                     type="search"
-                    placeholder="Cari nama, email, peran..."
+                    placeholder="Search name, email, role..."
                     value={userQuery}
                     onChange={(e) => setUserQuery(e.target.value)}
                     style={{ padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 8, minWidth: 260 }}
                   />
-                  {hasPermission("users.create", "admin") && (
+                  {hasPermission("users.create", "admin") && userGroup === "staff" && (
                     <button
                       className="btn btn-primary"
                       onClick={() => setModal({ type: "createUser", data: { name: "", email: "", whatsapp: "", role: "scanner", allowedZone: "", password: "" } })}
                     >
-                      + Add User
+                      + Add Staff
                     </button>
                   )}
                 </div>
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>WhatsApp</th><th>Role</th><th>Scanner Zone</th><th>Actions</th></tr></thead>
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>WhatsApp</th>
+                        <th>{userGroup === "staff" ? "Role" : "Orders"}</th>
+                        <th>{userGroup === "staff" ? "Scanner Zone" : "Registered"}</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      {filteredUsers.map((u) => (
-                        <tr key={u.email}>
-                          <td>{u.id}</td>
-                          <td>{u.name}</td>
-                          <td>{u.email}</td>
-                          <td>{u.whatsapp}</td>
-                          <td><span className="status-tag status-paid">{u.role}</span></td>
-                          <td>{u.allowedZone || "All Zones"}</td>
-                          <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            {hasPermission("users.update", "admin") && (
-                              <>
-                                <button className="btn btn-outline" onClick={() => setModal({ type: "editUser", data: { ...u } })}>Edit</button>
-                                <button className="btn btn-ghost" onClick={() => setModal({ type: "resetPass", data: { ...u, password: "" } })}>Reset Password</button>
-                              </>
-                            )}
-                            {hasPermission("users.delete", "admin") && u.email !== adminUser.email && (
-                              <button
-                                className="btn btn-ghost"
-                                onClick={async () => {
-                                  if (!window.confirm(`Hapus akun ${u.email}?`)) return;
-                                  try {
-                                    await apiRequest(`/api/admin/users/${u.id}`, { method: "DELETE", area: "admin" });
-                                    toast("Akun dihapus.");
-                                    loadAll();
-                                  } catch (e) {
-                                    toast(e.message, "error");
-                                  }
-                                }}
-                              >
-                                Hapus
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      {filteredUsers.map((u) => {
+                        const userOrders = orders.filter(
+                          (o) =>
+                            (o.ownerEmail || "").toLowerCase() === (u.email || "").toLowerCase() ||
+                            (o.buyer?.email || "").toLowerCase() === (u.email || "").toLowerCase(),
+                        );
+                        return (
+                          <tr key={u.email}>
+                            <td>{u.id}</td>
+                            <td>{u.name}</td>
+                            <td>{u.email}</td>
+                            <td>{u.whatsapp}</td>
+                            <td>
+                              {userGroup === "staff" ? (
+                                <span className="status-tag status-paid">{u.role}</span>
+                              ) : (
+                                <strong>{userOrders.length} orders</strong>
+                              )}
+                            </td>
+                            <td>
+                              {userGroup === "staff"
+                                ? u.allowedZone || "All Zones"
+                                : u.createdAt
+                                  ? new Date(u.createdAt).toLocaleDateString("id-ID")
+                                  : "-"}
+                            </td>
+                            <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                              {userGroup === "visitors" && (
+                                <button
+                                  className="btn btn-primary"
+                                  onClick={() => setModal({ type: "visitorOrders", data: { user: u, orders: userOrders } })}
+                                >
+                                  View Orders
+                                </button>
+                              )}
+                              {hasPermission("users.update", "admin") && (
+                                <>
+                                  <button className="btn btn-outline" onClick={() => setModal({ type: "editUser", data: { ...u } })}>Edit</button>
+                                  <button className="btn btn-ghost" onClick={() => setModal({ type: "resetPass", data: { ...u, password: "" } })}>Reset Password</button>
+                                </>
+                              )}
+                              {hasPermission("users.delete", "admin") && u.email !== adminUser.email && (
+                                <button
+                                  className="btn btn-ghost"
+                                  onClick={async () => {
+                                    if (!window.confirm(`Delete account ${u.email}?`)) return;
+                                    try {
+                                      await apiRequest(`/api/admin/users/${u.id}`, { method: "DELETE", area: "admin" });
+                                      toast("User deleted.");
+                                      loadAll();
+                                    } catch (e) {
+                                      toast(e.message, "error");
+                                    }
+                                  }}
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -837,9 +910,38 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
               </label>
             </>
           )}
+          {modal.type === "visitorOrders" && (
+            <div>
+              <h2>Visitor Details: {form.user?.name}</h2>
+              <p className="small muted">
+                Email: {form.user?.email} | WhatsApp: {form.user?.whatsapp}
+              </p>
+              {!(form.orders || []).length ? (
+                <p className="muted">No orders found for this visitor.</p>
+              ) : (
+                <div className="table-wrap" style={{ maxHeight: 280, overflowY: "auto", marginBottom: 14 }}>
+                  <table className="data-table">
+                    <thead><tr><th>Code</th><th>Date</th><th>Status</th><th>Items</th></tr></thead>
+                    <tbody>
+                      {form.orders.map((o) => (
+                        <tr key={o.code}>
+                          <td><strong>{o.code}</strong></td>
+                          <td>{o.date}</td>
+                          <td>{o.status}</td>
+                          <td>{(o.items || []).map((i) => `${i.qty}x ${i.id}${i.timeSlot ? ` (${i.timeSlot})` : ""}`).join(", ")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
           <div className="dialog-actions">
-            <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</button>
-            <button className="btn btn-outline" type="button" onClick={onClose}>Batal</button>
+            {modal.type !== "visitorOrders" && (
+              <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
+            )}
+            <button className="btn btn-outline" type="button" onClick={onClose}>Close</button>
           </div>
         </form>
       </div>

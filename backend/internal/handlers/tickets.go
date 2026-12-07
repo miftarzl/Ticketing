@@ -117,6 +117,7 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 			"result":       resultStr,
 			"reason":       reasonStr,
 			"scannerId":    scannerID,
+			"zone":         zone,
 			"officerEmail": officerEmail,
 			"createdAt":    services.NowISO(),
 		})
@@ -596,4 +597,79 @@ func (h *Handler) ListScanLogs(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"logs": logs})
+}
+
+func orderVisitors(order map[string]any) int {
+	v := services.Int(order["adults"]) + services.Int(order["children"])
+	if v <= 0 {
+		return 1
+	}
+	return v
+}
+
+func orderIncludesZone(order map[string]any, zone string) bool {
+	rawItems, ok := order["items"].([]any)
+	if !ok {
+		return false
+	}
+	for _, ri := range rawItems {
+		m, _ := ri.(map[string]any)
+		id := services.Str(m["id"])
+		if id == zone {
+			return true
+		}
+		if id == "paket-keluarga" && (zone == "tiket-masuk" || zone == "anjungan" || zone == "museum-indonesia" || zone == "kereta-gantung" || zone == "teater-keong-mas") {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Handler) ScannerZoneSummary(c *gin.Context) {
+	ctx := c.Request.Context()
+	user := h.AuthUser(c)
+	if !h.Store.HasPerm(ctx, user, "scan") {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Akses ditolak."})
+		return
+	}
+	zone := strings.TrimSpace(c.Query("zone"))
+	if allowed := services.Str(user["allowedZone"]); allowed != "" {
+		zone = allowed
+	}
+	if zone == "" {
+		zone = "tiket-masuk"
+	}
+
+	today := services.TodayJakarta()
+	ordersDocs, _ := h.Store.FS.ListDocs(ctx, "orders")
+	orderMap := make(map[string]map[string]any, len(ordersDocs))
+	expectedToday := 0
+	for _, d := range ordersDocs {
+		orderMap[d.ID] = d.Data
+		if services.Str(d.Data["status"]) == "paid" && services.Str(d.Data["date"]) == today && orderIncludesZone(d.Data, zone) {
+			expectedToday += orderVisitors(d.Data)
+		}
+	}
+
+	ticketsDocs, _ := h.Store.FS.ListDocs(ctx, "tickets")
+	scannedToday := 0
+	for _, td := range ticketsDocs {
+		rz, _ := td.Data["redeemedZones"].(map[string]any)
+		if info, ok := rz[zone].(map[string]any); ok {
+			if day, ok := dayKeyJakarta(services.Str(info["at"])); ok && day == today {
+				if ord, exists := orderMap[services.Str(td.Data["orderCode"])]; exists {
+					scannedToday += orderVisitors(ord)
+				} else {
+					scannedToday++
+				}
+			}
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"zone":          zone,
+		"date":          today,
+		"scannedToday":  scannedToday,
+		"expectedToday": expectedToday,
+	})
 }

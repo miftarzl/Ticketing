@@ -216,6 +216,81 @@ func (h *Handler) AdminOverview(c *gin.Context) {
 	})
 }
 
+func (h *Handler) AdminVisitors(c *gin.Context) {
+	if _, ok := h.RequireAdminPerm(c, "dashboard"); !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	today := services.TodayJakarta()
+	ordersDocs, _ := h.Store.FS.ListDocs(ctx, "orders")
+	ticketsDocs, _ := h.Store.FS.ListDocs(ctx, "tickets")
+
+	orderMap := make(map[string]map[string]any, len(ordersDocs))
+	expectedByZone := map[string]int{}
+	for _, d := range ordersDocs {
+		orderMap[d.ID] = d.Data
+		if services.Str(d.Data["status"]) != "paid" || services.Str(d.Data["date"]) < today {
+			continue
+		}
+		v := orderVisitors(d.Data)
+		for _, t := range catalog.Tickets {
+			if t.ID != "paket-keluarga" && orderIncludesZone(d.Data, t.ID) {
+				expectedByZone[t.ID] += v
+			}
+		}
+	}
+
+	scannedTodayByZone := map[string]int{}
+	dailyScanned := map[string]int{}
+	for _, td := range ticketsDocs {
+		ord := orderMap[services.Str(td.Data["orderCode"])]
+		v := 1
+		if ord != nil {
+			v = orderVisitors(ord)
+		}
+		rz, _ := td.Data["redeemedZones"].(map[string]any)
+		for zone, rawInfo := range rz {
+			info, _ := rawInfo.(map[string]any)
+			if day, ok := dayKeyJakarta(services.Str(info["at"])); ok {
+				dailyScanned[day] += v
+				if day == today {
+					scannedTodayByZone[zone] += v
+				}
+			}
+		}
+	}
+
+	zones := make([]gin.H, 0)
+	for _, t := range catalog.Tickets {
+		if t.ID == "paket-keluarga" {
+			continue
+		}
+		zones = append(zones, gin.H{
+			"id":            t.ID,
+			"name":          t.Name,
+			"scannedToday":  scannedTodayByZone[t.ID],
+			"expectedTotal": expectedByZone[t.ID],
+		})
+	}
+
+	nowJ := time.Now().In(jakartaLocation)
+	daily := make([]gin.H, 0, 14)
+	for i := 13; i >= 0; i-- {
+		k := nowJ.AddDate(0, 0, -i).Format("2006-01-02")
+		daily = append(daily, gin.H{
+			"date":     k,
+			"label":    dayLabelID(k),
+			"visitors": dailyScanned[k],
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"date":  today,
+		"zones": zones,
+		"daily": daily,
+	})
+}
+
 func (h *Handler) AdminRevenue(c *gin.Context) {
 	if _, ok := h.RequireAdminPerm(c, "revenue"); !ok {
 		return
