@@ -5,7 +5,7 @@ import { apiRequest, sha256, validateEmail } from "../lib/api";
 
 function homeForAdminUser(user) {
   if (!user) return null;
-  if (user.mustChangePassword) return "/ganti-sandi";
+  if (user.mustChangePassword) return "/change-password";
   if (user.role === "superadmin") return "/admin";
   if (user.permissions?.includes("dashboard")) return "/panel";
   if (user.permissions?.includes("scan")) return "/scan";
@@ -17,7 +17,22 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [captcha, setCaptcha] = useState({ captchaId: "", question: "" });
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const loadCaptcha = () => {
+    apiRequest("/api/captcha", { area: "admin" })
+      .then((res) => {
+        setCaptcha({ captchaId: res.captchaId || "", question: res.question || "" });
+        setCaptchaAnswer("");
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadCaptcha();
+  }, []);
 
   useEffect(() => {
     const dest = homeForAdminUser(adminUser);
@@ -40,7 +55,12 @@ export function AdminLoginPage() {
       const passwordHash = await sha256(password);
       const res = await apiRequest("/api/login", {
         method: "POST",
-        body: { email: cleanEmail, passwordHash },
+        body: {
+          email: cleanEmail,
+          passwordHash,
+          captchaId: captcha.captchaId,
+          captchaAnswer: captchaAnswer.trim(),
+        },
         area: "admin",
       });
       const dest = homeForAdminUser(res.user);
@@ -54,6 +74,7 @@ export function AdminLoginPage() {
       navigate(dest, { replace: true });
     } catch (err) {
       toast(err.message, "error");
+      loadCaptcha();
     } finally {
       setLoading(false);
     }
@@ -94,6 +115,23 @@ export function AdminLoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+          </div>
+          <div className="field">
+            <label htmlFor="admin-captcha">Captcha: <strong>{captcha.question || "..."}</strong></label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                id="admin-captcha"
+                type="text"
+                inputMode="numeric"
+                placeholder="Jawaban"
+                value={captchaAnswer}
+                onChange={(e) => setCaptchaAnswer(e.target.value)}
+                required
+              />
+              <button className="btn btn-outline" type="button" onClick={loadCaptcha} title="Ganti soal captcha">
+                &#8635;
+              </button>
+            </div>
           </div>
           <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
             {loading ? "Memeriksa..." : "Masuk"}

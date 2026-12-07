@@ -71,7 +71,7 @@ export function TicketPage() {
         <div className="card empty-state">
           <h1>E-tiket tidak bisa dibuka</h1>
           <p>{error}</p>
-          <Link className="btn btn-primary" to="/cek-pesanan">
+          <Link className="btn btn-primary" to="/check-order">
             Cek Pesanan
           </Link>
         </div>
@@ -95,7 +95,7 @@ export function TicketPage() {
         <div className="card empty-state">
           <h1>E-tiket belum tersedia</h1>
           <p>Pesanan {order.code} belum selesai dibayar.</p>
-          <Link className="btn btn-primary" to="/cek-pesanan">
+          <Link className="btn btn-primary" to="/check-order">
             Kembali ke Cek Pesanan
           </Link>
         </div>

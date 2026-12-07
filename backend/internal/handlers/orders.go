@@ -30,6 +30,10 @@ func (h *Handler) GetConfig(c *gin.Context) {
 			"provider":  "Midtrans sandbox",
 			"clientKey": cfg.MidtransClientKey,
 		},
+		"turnstile": gin.H{
+			"enabled": cfg.TurnstileSiteKey != "" && cfg.TurnstileSecretKey != "",
+			"siteKey": cfg.TurnstileSiteKey,
+		},
 	})
 }
 

@@ -22,7 +22,7 @@ export function WahanaPage() {
       ) : (
         <div className="wahana-grid">
           {catalog.wahana.map((w) => {
-            const target = `/wahana/${wahanaSlug(w.name)}`;
+            const target = `/attractions/${wahanaSlug(w.name)}`;
             return (
               <article
                 key={w.name}

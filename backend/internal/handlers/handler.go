@@ -19,12 +19,23 @@ type Handler struct {
 
 	scanMu       sync.Mutex
 	scanAttempts map[string][]time.Time
+
+	secMu         sync.Mutex
+	captchas      map[string]captchaEntry
+	loginAttempts map[string][]time.Time
+}
+
+type captchaEntry struct {
+	Answer    string
+	ExpiresAt time.Time
 }
 
 func NewHandler(store *services.Store) *Handler {
 	return &Handler{
-		Store:        store,
-		scanAttempts: make(map[string][]time.Time),
+		Store:         store,
+		scanAttempts:  make(map[string][]time.Time),
+		captchas:      make(map[string]captchaEntry),
+		loginAttempts: make(map[string][]time.Time),
 	}
 }
 

@@ -84,7 +84,7 @@ func SendTicketEmail(cfg config.Config, order map[string]any) error {
 	date := Str(order["date"])
 	ticket, _ := order["ticket"].(map[string]any)
 	scanCode := Str(ticket["scanCode"])
-	link := fmt.Sprintf("%s/e-tiket?kode=%s", cfg.FrontendURL, code)
+	link := fmt.Sprintf("%s/e-ticket?kode=%s", cfg.FrontendURL, code)
 
 	textBody := fmt.Sprintf(
 		"Halo %s,\n\nPembayaran untuk pesanan %s telah berhasil.\nTanggal kunjungan: %s\nKode pindai cadangan: %s\n\nBuka e-tiket dan QR code Anda di:\n%s\n\nTerima kasih,\nTMII Tiket",

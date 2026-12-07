@@ -25,6 +25,8 @@ type Config struct {
 	MailPass                string
 	MailHost                string
 	MailPort                int
+	TurnstileSiteKey        string
+	TurnstileSecretKey      string
 }
 
 type settingsFile struct {
@@ -126,5 +128,7 @@ func Load() Config {
 		MailPass:                mailPass,
 		MailHost:                mailHost,
 		MailPort:                mailPort,
+		TurnstileSiteKey:        strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
+		TurnstileSecretKey:      strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 	}
 }

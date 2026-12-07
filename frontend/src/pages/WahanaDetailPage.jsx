@@ -31,7 +31,7 @@ export function WahanaDetailPage() {
         <div className="card empty-state">
           <h1>Wahana tidak ditemukan</h1>
           <p>Wahana yang kamu cari tidak tersedia.</p>
-          <Link className="btn btn-primary" to="/wahana">
+          <Link className="btn btn-primary" to="/attractions">
             Kembali ke daftar wahana
           </Link>
         </div>
@@ -42,7 +42,7 @@ export function WahanaDetailPage() {
   return (
     <div className="container">
       <div style={{ marginBottom: 16 }}>
-        <Link className="btn btn-ghost" to="/wahana">
+        <Link className="btn btn-ghost" to="/attractions">
           &larr; Kembali ke daftar wahana
         </Link>
       </div>
@@ -61,11 +61,11 @@ export function WahanaDetailPage() {
           <p style={{ fontSize: 16, lineHeight: 1.7, color: "var(--body)" }}>{w.detail}</p>
           <div style={{ display: "flex", gap: 12, marginTop: 24, flexWrap: "wrap" }}>
             {w.ticketId && (
-              <Link className="btn btn-primary" to="/tiket">
+              <Link className="btn btn-primary" to="/tickets">
                 Lihat tiketnya
               </Link>
             )}
-            <Link className="btn btn-outline" to="/wahana">
+            <Link className="btn btn-outline" to="/attractions">
               Lihat wahana lain
             </Link>
           </div>

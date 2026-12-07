@@ -18,13 +18,13 @@ export function AboutPage() {
             Tempat ini cocok untuk liburan keluarga, wisata sekolah, dan kunjungan pertama ke Jakarta. Halaman tiket ini dibuat supaya urusan masuknya gampang: pesan dari rumah, bayar, lalu scan di gerbang.
           </p>
           <p>
-            <Link className="btn btn-accent" to="/tiket">
+            <Link className="btn btn-accent" to="/tickets">
               Lihat tiket
             </Link>
           </p>
         </div>
         <figure className="about-photo">
-          <img src="/assets/tentang-utama.jpg" alt="Kawasan anjungan TMII dilihat dari atas" />
+          <img src="/assets/about-utama.jpg" alt="Kawasan anjungan TMII dilihat dari atas" />
           <figcaption>
             Kawasan anjungan dilihat dari atas: rumah adat di tepi danau, dengan jalur kereta keliling melintas di sampingnya.
           </figcaption>
@@ -38,7 +38,7 @@ export function AboutPage() {
             <div className="about-card-body">
               <h3>Anjungan Daerah</h3>
               <p>Rumah adat dari berbagai provinsi, masing-masing memajang pakaian, alat musik, dan kerajinan daerahnya.</p>
-              <Link to="/wahana">Lihat wahananya</Link>
+              <Link to="/attractions">Lihat wahananya</Link>
             </div>
           </article>
           <article className="about-card">
@@ -46,7 +46,7 @@ export function AboutPage() {
             <div className="about-card-body">
               <h3>Danau Archipelago</h3>
               <p>Danau di tengah kawasan dengan miniatur kepulauan Indonesia, paling enak dilihat dari kereta gantung.</p>
-              <Link to="/wahana">Lihat wahananya</Link>
+              <Link to="/attractions">Lihat wahananya</Link>
             </div>
           </article>
           <article className="about-card">
@@ -54,7 +54,7 @@ export function AboutPage() {
             <div className="about-card-body">
               <h3>Kereta Gantung</h3>
               <p>Kabin gantung yang melintasi kawasan; dari atas terlihat danau dan deretan anjungan di bawahnya.</p>
-              <Link to="/tiket">Lihat tiketnya</Link>
+              <Link to="/tickets">Lihat tiketnya</Link>
             </div>
           </article>
         </div>

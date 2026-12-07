@@ -135,7 +135,7 @@ export function BookingPage() {
               <div className="checkout-items">
                 {!cartEntries.length ? (
                   <p className="muted">
-                    Keranjang masih kosong. <Link to="/tiket">Pilih tiket dulu</Link>.
+                    Keranjang masih kosong. <Link to="/tickets">Pilih tiket dulu</Link>.
                   </p>
                 ) : (
                   cartEntries.map(({ ticket, qty }) =>

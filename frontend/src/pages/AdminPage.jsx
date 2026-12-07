@@ -30,7 +30,7 @@ export function AdminPage({ defaultTab = "overview" }) {
       return;
     }
     if (adminUser.mustChangePassword) {
-      navigate("/ganti-sandi", { replace: true });
+      navigate("/change-password", { replace: true });
       return;
     }
   }, [adminUser, navigate]);

@@ -27,7 +27,7 @@ export function SuccessPage() {
         <div className="card empty-state">
           <h1>Pesanan tidak ditemukan</h1>
           <p>{error}</p>
-          <Link className="btn btn-primary" to="/cek-pesanan">
+          <Link className="btn btn-primary" to="/check-order">
             Cek Pesanan
           </Link>
         </div>
@@ -93,7 +93,7 @@ export function SuccessPage() {
         </div>
 
         <div className="success-actions">
-          <Link className="btn btn-primary" to={`/e-tiket?kode=${order.code}`}>
+          <Link className="btn btn-primary" to={`/e-ticket?kode=${order.code}`}>
             Buka e-tiket
           </Link>
           <button
@@ -103,7 +103,7 @@ export function SuccessPage() {
           >
             Unduh PDF
           </button>
-          <Link className="btn btn-ghost" to="/cek-pesanan">
+          <Link className="btn btn-ghost" to="/check-order">
             Cek Pesanan
           </Link>
         </div>

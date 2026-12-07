@@ -38,8 +38,8 @@ export function Layout({ children }) {
       }
       const nav = paymentModalOrder.onSuccessNavigate;
       setPaymentModalOrder(null);
-      if (nav) nav(`/pembayaran-berhasil?kode=${code}`);
-      else navigate(`/pembayaran-berhasil?kode=${code}`);
+      if (nav) nav(`/payment-success?kode=${code}`);
+      else navigate(`/payment-success?kode=${code}`);
     } catch (err) {
       toast(err.message, "error");
     } finally {
@@ -65,22 +65,22 @@ export function Layout({ children }) {
             <NavLink to="/" end className={navLinkClass}>
               Beranda
             </NavLink>
-            <NavLink to="/tiket" className={navLinkClass}>
+            <NavLink to="/tickets" className={navLinkClass}>
               Tiket
             </NavLink>
-            <NavLink to="/wahana" className={navLinkClass}>
+            <NavLink to="/attractions" className={navLinkClass}>
               Wahana
             </NavLink>
-            <NavLink to="/tentang" className={navLinkClass}>
+            <NavLink to="/about" className={navLinkClass}>
               Tentang
             </NavLink>
-            <a href="/#fasilitas">Fasilitas</a>
-            <a href="/#lokasi">Lokasi</a>
-            <a href="/#kontak">Kontak</a>
+            <Link to="/#fasilitas">Fasilitas</Link>
+            <Link to="/#lokasi">Lokasi</Link>
+            <Link to="/#kontak">Kontak</Link>
           </nav>
 
           <div className="header-actions">
-            <Link className="header-link hide-mobile" to="/cek-pesanan">
+            <Link className="header-link hide-mobile" to="/check-order">
               Cek Pesanan
             </Link>
             {config.accountsEnabled && (
@@ -104,10 +104,10 @@ export function Layout({ children }) {
                         <br />
                         <span className="small muted">{siteUser.email}</span>
                       </p>
-                      <Link to="/profil" onClick={() => setProfileOpen(false)}>
+                      <Link to="/profile" onClick={() => setProfileOpen(false)}>
                         Profil saya
                       </Link>
-                      <Link to="/pesanan" onClick={() => setProfileOpen(false)}>
+                      <Link to="/orders" onClick={() => setProfileOpen(false)}>
                         Pesanan saya
                       </Link>
                       {siteUser.role === "superadmin" && (
@@ -130,14 +130,9 @@ export function Layout({ children }) {
                   )}
                 </div>
               ) : (
-                <>
-                  <Link className="header-link" to="/masuk">
-                    Masuk
-                  </Link>
-                  <Link className="header-link accent" to="/daftar">
-                    Daftar
-                  </Link>
-                </>
+                <Link className="header-link" to="/login">
+                  Masuk
+                </Link>
               )
             )}
             <button
@@ -154,15 +149,15 @@ export function Layout({ children }) {
         <div className={`mobile-panel${menuOpen ? " is-open" : ""}`} hidden={!menuOpen}>
           <nav aria-label="Navigasi seluler">
             <Link to="/" onClick={() => setMenuOpen(false)}>Beranda</Link>
-            <Link to="/tiket" onClick={() => setMenuOpen(false)}>Tiket</Link>
-            <Link to="/wahana" onClick={() => setMenuOpen(false)}>Wahana</Link>
-            <Link to="/tentang" onClick={() => setMenuOpen(false)}>Tentang</Link>
+            <Link to="/tickets" onClick={() => setMenuOpen(false)}>Tiket</Link>
+            <Link to="/attractions" onClick={() => setMenuOpen(false)}>Wahana</Link>
+            <Link to="/about" onClick={() => setMenuOpen(false)}>Tentang</Link>
             <a href="/#fasilitas" onClick={() => setMenuOpen(false)}>Fasilitas</a>
             <a href="/#lokasi" onClick={() => setMenuOpen(false)}>Lokasi</a>
             <a href="/#kontak" onClick={() => setMenuOpen(false)}>Kontak</a>
-            <Link to="/cek-pesanan" onClick={() => setMenuOpen(false)}>Cek Pesanan</Link>
+            <Link to="/check-order" onClick={() => setMenuOpen(false)}>Cek Pesanan</Link>
             {cartCount > 0 && (
-              <Link to="/pemesanan" onClick={() => setMenuOpen(false)}>
+              <Link to="/booking" onClick={() => setMenuOpen(false)}>
                 Keranjang ({cartCount})
               </Link>
             )}

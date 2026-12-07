@@ -37,6 +37,7 @@ func main() {
 
 	r := gin.Default()
 	r.Use(middleware.CORSMiddleware())
+	r.Use(middleware.RateLimitMiddleware(120, time.Minute))
 
 	api := r.Group("/api")
 	{
@@ -59,7 +60,9 @@ func main() {
 		api.GET("/catalog", h.GetCatalog)
 		api.GET("/rentals/availability", h.GetRentalAvailability)
 
+		api.GET("/captcha", h.GetCaptcha)
 		api.POST("/register", h.Register)
+		api.POST("/register/verify-otp", h.VerifyRegisterOTP)
 		api.POST("/login", h.Login)
 		api.POST("/logout", h.Logout)
 		api.GET("/me", h.Me)

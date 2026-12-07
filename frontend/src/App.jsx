@@ -31,7 +31,7 @@ export default function App() {
           <Route path="/admin-login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminPage defaultTab="overview" />} />
           <Route path="/panel" element={<AdminPage defaultTab="overview" />} />
-          <Route path="/peran" element={<AdminPage defaultTab="roles" />} />
+          <Route path="/roles" element={<AdminPage defaultTab="roles" />} />
           <Route path="/scan" element={<ScanPage />} />
 
           <Route
@@ -40,21 +40,21 @@ export default function App() {
               <Layout>
                 <Routes>
                   <Route path="/" element={<HomePage />} />
-                  <Route path="/tiket" element={<TicketsPage />} />
-                  <Route path="/wahana" element={<WahanaPage />} />
-                  <Route path="/wahana/:slug" element={<WahanaDetailPage />} />
-                  <Route path="/tentang" element={<AboutPage />} />
-                  <Route path="/pemesanan" element={<BookingPage />} />
-                  <Route path="/cek-pesanan" element={<LookupPage />} />
-                  <Route path="/pembayaran-berhasil" element={<SuccessPage />} />
-                  <Route path="/e-tiket" element={<TicketPage />} />
-                  <Route path="/masuk" element={<LoginPage />} />
-                  <Route path="/daftar" element={<RegisterPage />} />
-                  <Route path="/profil" element={<ProfilePage />} />
-                  <Route path="/pesanan" element={<OrdersPage />} />
-                  <Route path="/lupa-sandi" element={<ForgotPasswordPage />} />
-                  <Route path="/reset-sandi" element={<ResetPasswordPage />} />
-                  <Route path="/ganti-sandi" element={<ChangePasswordPage />} />
+                  <Route path="/tickets" element={<TicketsPage />} />
+                  <Route path="/attractions" element={<WahanaPage />} />
+                  <Route path="/attractions/:slug" element={<WahanaDetailPage />} />
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/booking" element={<BookingPage />} />
+                  <Route path="/check-order" element={<LookupPage />} />
+                  <Route path="/payment-success" element={<SuccessPage />} />
+                  <Route path="/e-ticket" element={<TicketPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/orders" element={<OrdersPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route path="/change-password" element={<ChangePasswordPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Layout>

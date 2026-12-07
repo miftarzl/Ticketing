@@ -264,11 +264,11 @@ export function AppProvider({ children }) {
               } catch {
                 // ignore
               }
-              if (onSuccessNavigate) onSuccessNavigate(`/pembayaran-berhasil?kode=${order.code}`);
+              if (onSuccessNavigate) onSuccessNavigate(`/payment-success?kode=${order.code}`);
             },
             onPending: () => {
               toast("Pembayaran menunggu penyelesaian. Selesaikan sebelum batas waktunya ya.");
-              if (onSuccessNavigate) onSuccessNavigate(config.accountsEnabled ? "/pesanan" : "/cek-pesanan");
+              if (onSuccessNavigate) onSuccessNavigate(config.accountsEnabled ? "/orders" : "/check-order");
             },
             onError: () => {
               toast("Pembayaran gagal di Midtrans. Coba bayar lagi dari Cek Pesanan.", "error");

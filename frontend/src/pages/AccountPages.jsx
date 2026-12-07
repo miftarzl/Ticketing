@@ -9,23 +9,45 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [captcha, setCaptcha] = useState({ captchaId: "", question: "" });
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const loadCaptcha = () => {
+    apiRequest("/api/captcha")
+      .then((res) => {
+        setCaptcha({ captchaId: res.captchaId || "", question: res.question || "" });
+        setCaptchaAnswer("");
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadCaptcha();
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateEmail(email)) return toast("Periksa lagi alamat emailnya.", "error");
     if (!password) return toast("Kata sandi belum diisi.", "error");
+    if (!captchaAnswer.trim()) return toast("Jawab kode captcha dulu.", "error");
     setLoading(true);
     try {
       const res = await apiRequest("/api/login", {
         method: "POST",
-        body: { email: email.trim().toLowerCase(), passwordHash: await sha256(password) },
+        body: {
+          email: email.trim().toLowerCase(),
+          passwordHash: await sha256(password),
+          captchaId: captcha.captchaId,
+          captchaAnswer: captchaAnswer.trim(),
+        },
       });
       setSession("site", { token: res.token, user: res.user });
       toast(`Selamat datang kembali, ${res.user.name.split(" ")[0]}.`);
-      navigate("/pesanan");
+      navigate("/orders");
     } catch (err) {
       toast(err.message, "error");
+      loadCaptcha();
     } finally {
       setLoading(false);
     }
@@ -35,7 +57,7 @@ export function LoginPage() {
     <div className="container" style={{ maxWidth: 480 }}>
       <div className="card auth-card">
         <h1>Masuk</h1>
-        <p className="muted">Masuk untuk melihat pesanan dan e-tiket kamu.</p>
+        <p className="muted">Masuk untuk melihat pesanan dan poin loyalty kamu.</p>
         <form onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="login-email">Email</label>
@@ -45,12 +67,29 @@ export function LoginPage() {
             <label htmlFor="login-pass">Kata sandi</label>
             <input id="login-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
+          <div className="field">
+            <label htmlFor="login-captcha">Verifikasi Captcha: <strong>{captcha.question || "..."}</strong></label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                id="login-captcha"
+                type="text"
+                inputMode="numeric"
+                placeholder="Jawaban"
+                value={captchaAnswer}
+                onChange={(e) => setCaptchaAnswer(e.target.value)}
+                required
+              />
+              <button className="btn btn-outline" type="button" onClick={loadCaptcha} title="Ganti soal captcha">
+                &#8635;
+              </button>
+            </div>
+          </div>
           <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
             {loading ? "Masuk..." : "Masuk"}
           </button>
         </form>
         <p className="small muted" style={{ marginTop: 14 }}>
-          <Link to="/lupa-sandi">Lupa kata sandi?</Link> | Belum punya akun? <Link to="/daftar">Daftar</Link>
+          <Link to="/forgot-password">Lupa kata sandi?</Link> | Belum punya akun? <Link to="/register">Daftar</Link>
         </p>
       </div>
     </div>
@@ -65,6 +104,9 @@ export function RegisterPage() {
   const [wa, setWa] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [step, setStep] = useState("form"); // form | otp
+  const [otp, setOtp] = useState("");
+  const [devHint, setDevHint] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -80,9 +122,28 @@ export function RegisterPage() {
         method: "POST",
         body: { name: name.trim(), email: email.trim().toLowerCase(), whatsapp: wa.trim(), passwordHash: await sha256(password) },
       });
+      setDevHint(res.devOtp ? `Kode OTP (simulasi): ${res.devOtp}` : "");
+      setStep("otp");
+      toast(res.message || "Kode OTP verifikasi dikirim ke email kamu.");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOTP = async (e) => {
+    e.preventDefault();
+    if (!otp.trim()) return toast("Masukkan kode OTP 6 digit.", "error");
+    setLoading(true);
+    try {
+      const res = await apiRequest("/api/register/verify-otp", {
+        method: "POST",
+        body: { email: email.trim().toLowerCase(), otp: otp.trim() },
+      });
       setSession("site", { token: res.token, user: res.user });
-      toast("Akun berhasil dibuat dan tersimpan di Firestore.");
-      navigate("/pesanan");
+      toast("Email terverifikasi! Akun berhasil dibuat.");
+      navigate("/orders");
     } catch (err) {
       toast(err.message, "error");
     } finally {
@@ -93,17 +154,34 @@ export function RegisterPage() {
   return (
     <div className="container" style={{ maxWidth: 480 }}>
       <div className="card auth-card">
-        <h1>Daftar</h1>
-        <form onSubmit={handleSubmit}>
-          <div className="field"><label>Nama lengkap</label><input value={name} onChange={(e) => setName(e.target.value)} required /></div>
-          <div className="field"><label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-          <div className="field"><label>Nomor WhatsApp</label><input type="tel" value={wa} onChange={(e) => setWa(e.target.value)} required /></div>
-          <div className="field"><label>Kata sandi</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-          <div className="field"><label>Ulangi kata sandi</label><input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></div>
-          <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
-            {loading ? "Mendaftar..." : "Daftar"}
-          </button>
-        </form>
+        <h1>{step === "form" ? "Daftar" : "Verifikasi Email"}</h1>
+        {step === "form" ? (
+          <form onSubmit={handleSubmit}>
+            <div className="field"><label>Nama lengkap</label><input value={name} onChange={(e) => setName(e.target.value)} required /></div>
+            <div className="field"><label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+            <div className="field"><label>Nomor WhatsApp</label><input type="tel" value={wa} onChange={(e) => setWa(e.target.value)} required /></div>
+            <div className="field"><label>Kata sandi</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+            <div className="field"><label>Ulangi kata sandi</label><input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></div>
+            <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+              {loading ? "Mengirim OTP..." : "Daftar"}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyOTP}>
+            <p className="muted">Masukkan 6 digit kode OTP yang dikirim ke <strong>{email.trim().toLowerCase()}</strong>.</p>
+            <div className="field">
+              <label>Kode OTP</label>
+              <input type="text" inputMode="numeric" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value)} required />
+              {devHint && <span className="hint">{devHint}</span>}
+            </div>
+            <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+              {loading ? "Memverifikasi..." : "Verifikasi & Selesaikan Daftar"}
+            </button>
+            <button className="btn btn-ghost btn-block" type="button" style={{ marginTop: 8 }} onClick={() => setStep("form")}>
+              Kembali ubah data
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -131,7 +209,7 @@ export function ProfilePage() {
       <div className="container">
         <div className="card empty-state">
           <h3>Belum masuk</h3>
-          <Link className="btn btn-primary" to="/masuk">Masuk</Link>
+          <Link className="btn btn-primary" to="/login">Masuk</Link>
         </div>
       </div>
     );
@@ -168,11 +246,11 @@ export function OrdersPage() {
 
   useEffect(() => {
     if (!config.accountsEnabled) {
-      navigate("/cek-pesanan", { replace: true });
+      navigate("/check-order", { replace: true });
       return;
     }
     if (!siteUser) {
-      navigate("/masuk", { replace: true });
+      navigate("/login", { replace: true });
       return;
     }
     apiRequest("/api/orders")
@@ -210,7 +288,7 @@ export function OrdersPage() {
       ) : (
         <div className="card empty-state">
           <h3>Belum ada pesanan</h3>
-          <Link className="btn btn-accent" to="/tiket">Pesan tiket</Link>
+          <Link className="btn btn-accent" to="/tickets">Pesan tiket</Link>
         </div>
       )}
     </div>

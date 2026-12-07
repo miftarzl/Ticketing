@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 
 const PROVINCES = [
@@ -19,13 +19,20 @@ export function HomePage() {
   const { cart, updateCart, config } = useApp();
   const [category, setCategory] = useState(cart.category || "semua");
   const navigate = useNavigate();
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) return;
+    const el = document.getElementById(hash.slice(1));
+    if (el) el.scrollIntoView({ behavior: "smooth" });
+  }, [hash]);
 
   const coords = config.coordinates || { lat: -6.30167, lng: 106.89667 };
 
   const handleSearch = (e) => {
     e.preventDefault();
     updateCart({ category });
-    navigate("/tiket");
+    navigate("/tickets");
   };
 
   return (
@@ -40,10 +47,10 @@ export function HomePage() {
               Satu pesanan untuk tiket masuk, anjungan, museum, dan wahana. Kamu memilih tanggalnya, kami siapkan e-tiketnya, kamu masuk dengan scan QR di gerbang.
             </p>
             <div className="hero-actions">
-              <Link className="btn btn-accent" to="/tiket">
+              <Link className="btn btn-accent" to="/tickets">
                 Pesan tiket masuk
               </Link>
-              <Link className="hero-link" to="/tiket">
+              <Link className="hero-link" to="/tickets">
                 Lihat paket keluarga
               </Link>
             </div>
@@ -127,7 +134,7 @@ export function HomePage() {
                   <li>Danau Archipelago</li>
                 </ol>
                 <p>Anak-anak main dan lihat burung dulu, ditutup naik kereta gantung di atas danau.</p>
-                <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+                <Link className="route-link" to="/attractions">Lihat wahananya</Link>
               </div>
             </article>
             <article className="card facility route route-budaya">
@@ -142,7 +149,7 @@ export function HomePage() {
                   <li>Danau Archipelago</li>
                 </ol>
                 <p>Keliling rumah adat dan museum, nonton film di Keong Mas, lalu rehat di tepi danau.</p>
-                <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+                <Link className="route-link" to="/attractions">Lihat wahananya</Link>
               </div>
             </article>
             <article className="card facility route route-santai">
@@ -156,7 +163,7 @@ export function HomePage() {
                   <li>Danau Archipelago</li>
                 </ol>
                 <p>Datang sore saat lebih sejuk, naik kereta gantung, lalu duduk santai di tepi danau.</p>
-                <Link className="route-link" to="/wahana">Lihat wahananya</Link>
+                <Link className="route-link" to="/attractions">Lihat wahananya</Link>
               </div>
             </article>
           </div>
@@ -263,7 +270,7 @@ export function HomePage() {
               <div><dt>Alamat</dt><dd>Taman Mini Indonesia Indah, Ceger, Cipayung, Kota Jakarta Timur</dd></div>
               <div><dt>Situs resmi</dt><dd><a href="https://www.tamanmini.com" target="_blank" rel="noopener noreferrer">www.tamanmini.com</a></dd></div>
               <div><dt>Tanya soal pesanan</dt><dd>Sebutkan kode pesanan kamu, contoh TMII-2026-0000, supaya cepat dicari.</dd></div>
-              <div><dt>Cek pesanan sendiri</dt><dd><Link to="/cek-pesanan">Buka halaman Cek Pesanan</Link></dd></div>
+              <div><dt>Cek pesanan sendiri</dt><dd><Link to="/check-order">Buka halaman Cek Pesanan</Link></dd></div>
             </dl>
           </div>
         </section>

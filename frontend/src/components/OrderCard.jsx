@@ -104,7 +104,7 @@ export function OrderCard({ order, showBuyer = false, onOrderUpdated }) {
           </>
         ) : order.status === "paid" ? (
           <>
-            <Link className="btn btn-primary" to={`/e-tiket?kode=${order.code}`}>
+            <Link className="btn btn-primary" to={`/e-ticket?kode=${order.code}`}>
               Lihat e-tiket
             </Link>
             <button className="btn btn-ghost" type="button" onClick={handleDownloadPDF}>

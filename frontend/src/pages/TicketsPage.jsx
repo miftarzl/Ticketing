@@ -152,7 +152,7 @@ export function TicketsPage() {
             <strong>{cartEntries.length} jenis tiket dipilih</strong>
             <span>Total sementara {formatIDR(cartSubtotal)}, belum termasuk biaya layanan.</span>
           </div>
-          <Link className="btn btn-accent" to="/pemesanan">
+          <Link className="btn btn-accent" to="/booking">
             Lanjut ke data pemesanan
           </Link>
         </div>
