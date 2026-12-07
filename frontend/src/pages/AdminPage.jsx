@@ -121,59 +121,58 @@ export function AdminPage({ defaultTab = "overview" }) {
     <div className="admin-shell" style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
       <aside className="admin-side" style={{ background: "var(--green-950)", color: "#fff", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
         <div className="brand" style={{ color: "#fff" }}>
-          <span className="brand-mark">TM</span>
-          <span>TMII Panel</span>
+          TMII Panel
         </div>
         <div className="small" style={{ opacity: 0.85 }}>
           <div><strong>{adminUser.name}</strong></div>
           <div>{adminUser.email}</div>
-          <div>Peran: {adminUser.role}</div>
+          <div>Role: {adminUser.role}</div>
         </div>
         <nav style={{ display: "grid", gap: 6 }}>
           {hasPermission("dashboard", "admin") && (
             <button className={`btn ${tab === "overview" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("overview")}>
-              Ringkasan
+              Overview
             </button>
           )}
           {hasPermission("orders.read", "admin") && (
             <button className={`btn ${tab === "orders" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("orders")}>
-              Pesanan
+              Orders
             </button>
           )}
           {hasPermission("orders.update", "admin") && (
             <button className={`btn ${tab === "stocks" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("stocks")}>
-              Stok Sewa
+              Rental Stock
             </button>
           )}
           {hasPermission("users.read", "admin") && (
             <button className={`btn ${tab === "users" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("users")}>
-              Pengguna
+              Users
             </button>
           )}
           {hasPermission("roles.manage", "admin") && (
             <>
               <button className={`btn ${tab === "roles" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("roles")}>
-                Peran & Izin
+                Roles & Permissions
               </button>
               <button className={`btn ${tab === "loyalty" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("loyalty")}>
-                Hadiah Loyalty
+                Loyalty Rewards
               </button>
             </>
           )}
           {hasPermission("logs", "admin") && (
             <button className={`btn ${tab === "logs" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("logs")}>
-              Log Pindai
+              Scan Logs
             </button>
           )}
           {hasPermission("scan", "admin") && (
             <Link className="btn btn-outline" to="/scan" style={{ marginTop: 8 }}>
-              Buka Scanner Gerbang
+              Open Gate Scanner
             </Link>
           )}
         </nav>
         <div style={{ marginTop: "auto", display: "grid", gap: 8 }}>
           <Link className="btn btn-ghost" style={{ color: "#fff", justifyContent: "flex-start" }} to="/">
-            Lihat situs utama
+            View Main Site
           </Link>
           <button
             className="btn btn-outline"
@@ -183,7 +182,7 @@ export function AdminPage({ defaultTab = "overview" }) {
               navigate("/admin-login", { replace: true });
             }}
           >
-            Keluar
+            Logout
           </button>
         </div>
       </aside>
@@ -191,15 +190,15 @@ export function AdminPage({ defaultTab = "overview" }) {
       <main style={{ padding: 28, background: "var(--cream)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <h1 style={{ margin: 0 }}>
-            {tab === "overview" && "Ringkasan Operasional"}
-            {tab === "orders" && "Kelola Pesanan"}
-            {tab === "stocks" && "Kelola Stok Sewa & Permainan"}
-            {tab === "users" && "Kelola Pengguna"}
-            {tab === "roles" && "Kelola Peran"}
-            {tab === "loyalty" && "Kelola Hadiah Loyalty"}
-            {tab === "logs" && "Log Pemindaian"}
+            {tab === "overview" && "Operational Overview"}
+            {tab === "orders" && "Manage Orders"}
+            {tab === "stocks" && "Manage Rental Stock"}
+            {tab === "users" && "Manage Users"}
+            {tab === "roles" && "Roles & Permissions"}
+            {tab === "loyalty" && "Manage Loyalty Rewards"}
+            {tab === "logs" && "Scan Logs"}
           </h1>
-          <span className="status-tag status-paid">Firestore Terhubung</span>
+          <span className="status-tag status-paid">Firestore Connected</span>
         </div>
 
         {loading ? (
@@ -436,15 +435,15 @@ export function AdminPage({ defaultTab = "overview" }) {
                   {hasPermission("users.create", "admin") && (
                     <button
                       className="btn btn-primary"
-                      onClick={() => setModal({ type: "createUser", data: { name: "", email: "", whatsapp: "", role: "scanner", password: "" } })}
+                      onClick={() => setModal({ type: "createUser", data: { name: "", email: "", whatsapp: "", role: "scanner", allowedZone: "", password: "" } })}
                     >
-                      + Tambah akun
+                      + Add User
                     </button>
                   )}
                 </div>
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>ID</th><th>Nama</th><th>Email</th><th>WhatsApp</th><th>Peran</th><th>Aksi</th></tr></thead>
+                    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>WhatsApp</th><th>Role</th><th>Scanner Zone</th><th>Actions</th></tr></thead>
                     <tbody>
                       {filteredUsers.map((u) => (
                         <tr key={u.email}>
@@ -453,11 +452,12 @@ export function AdminPage({ defaultTab = "overview" }) {
                           <td>{u.email}</td>
                           <td>{u.whatsapp}</td>
                           <td><span className="status-tag status-paid">{u.role}</span></td>
+                          <td>{u.allowedZone || "All Zones"}</td>
                           <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                             {hasPermission("users.update", "admin") && (
                               <>
-                                <button className="btn btn-outline" onClick={() => setModal({ type: "editUser", data: { ...u } })}>Ubah</button>
-                                <button className="btn btn-ghost" onClick={() => setModal({ type: "resetPass", data: { ...u, password: "" } })}>Reset sandi</button>
+                                <button className="btn btn-outline" onClick={() => setModal({ type: "editUser", data: { ...u } })}>Edit</button>
+                                <button className="btn btn-ghost" onClick={() => setModal({ type: "resetPass", data: { ...u, password: "" } })}>Reset Password</button>
                               </>
                             )}
                             {hasPermission("users.delete", "admin") && u.email !== adminUser.email && (
@@ -639,10 +639,10 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
       } else if (modal.type === "editUser") {
         await apiRequest(`/api/admin/users/${form.id}`, {
           method: "PUT",
-          body: { name: form.name, email: form.email, whatsapp: form.whatsapp, role: form.role },
+          body: { name: form.name, email: form.email, whatsapp: form.whatsapp, role: form.role, allowedZone: form.allowedZone || "" },
           area: "admin",
         });
-        toast("Pengguna diperbarui.");
+        toast("User updated.");
       } else if (modal.type === "resetPass") {
         if ((form.password || "").length < 6) throw new Error("Kata sandi sementara minimal 6 karakter.");
         await apiRequest(`/api/admin/users/${form.id}/password`, {
@@ -700,18 +700,32 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
         <form className="dialog-inner" onSubmit={submit}>
           {(modal.type === "createUser" || modal.type === "editUser") && (
             <>
-              <h2>{modal.type === "createUser" ? "Tambah Akun" : "Ubah Pengguna"}</h2>
-              <div className="field"><label>Nama</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+              <h2>{modal.type === "createUser" ? "Add User" : "Edit User"}</h2>
+              <div className="field"><label>Name</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
               <div className="field"><label>Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></div>
               <div className="field"><label>WhatsApp</label><input value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} /></div>
               <div className="field">
-                <label>Peran</label>
+                <label>Role</label>
                 <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                   {roles.map((r) => <option key={r.name} value={r.name}>{r.label}</option>)}
                 </select>
               </div>
+              <div className="field">
+                <label>Assigned Scanner Zone</label>
+                <select value={form.allowedZone || ""} onChange={(e) => setForm({ ...form, allowedZone: e.target.value })}>
+                  <option value="">All Zones (Unrestricted)</option>
+                  <option value="tiket-masuk">Gate Entry (tiket-masuk)</option>
+                  <option value="anjungan">Anjungan Daerah</option>
+                  <option value="museum-indonesia">Museum Indonesia</option>
+                  <option value="kereta-gantung">Kereta Gantung</option>
+                  <option value="teater-keong-mas">Teater IMAX Keong Mas</option>
+                  <option value="sepeda-biasa">Sepeda Kayuh</option>
+                  <option value="sepeda-listrik">Sepeda Listrik</option>
+                  <option value="bebek-bebekan">Perahu Bebek-Bebekan</option>
+                </select>
+              </div>
               {modal.type === "createUser" && (
-                <div className="field"><label>Kata sandi awal</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
+                <div className="field"><label>Initial Password</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
               )}
             </>
           )}
@@ -740,18 +754,19 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
           )}
           {(modal.type === "createRole" || modal.type === "editRole") && (
             <>
-              <h2>{modal.type === "createRole" ? "Tambah Peran" : `Ubah Izin: ${form.label}`}</h2>
+              <h2>{modal.type === "createRole" ? "Add Role" : `Edit Permissions: ${form.label}`}</h2>
               {modal.type === "createRole" && (
-                <div className="field"><label>Kode peran (huruf kecil & tanda hubung)</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+                <div className="field"><label>Role Code (lowercase &amp; hyphen)</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
               )}
-              <div className="field"><label>Label peran</label><input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} required /></div>
+              <div className="field"><label>Role Label</label><input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} required /></div>
               <div className="field">
-                <label>Daftar Izin</label>
-                <div style={{ display: "grid", gap: 6, maxHeight: 220, overflowY: "auto" }}>
+                <label>Permissions</label>
+                <div style={{ display: "grid", gap: 8, maxHeight: 220, overflowY: "auto" }}>
                   {permCatalog.map((p) => (
-                    <label key={p.key} style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+                    <label key={p.key} style={{ display: "flex", gap: 10, alignItems: "center", fontWeight: 400, cursor: "pointer" }}>
                       <input
                         type="checkbox"
+                        style={{ width: 18, height: 18, minHeight: "auto", margin: 0, flexShrink: 0 }}
                         checked={(form.permissions || []).includes(p.key)}
                         onChange={(e) => {
                           const cur = form.permissions || [];
