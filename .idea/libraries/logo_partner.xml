@@ -1,0 +1,9 @@
+<component name="libraryTable">
+  <library name="logo-partner">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/frontend/public/assets/logo-partner.zip!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
