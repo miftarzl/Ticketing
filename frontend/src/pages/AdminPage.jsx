@@ -131,7 +131,7 @@ export function AdminPage({ defaultTab = "overview" }) {
 
   return (
     <div className="admin-shell" style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
-      <aside className="admin-side" style={{ background: "var(--green-950)", color: "#fff", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+      <aside className="admin-side" style={{ background: "var(--green-950)", color: "#fff", padding: 20, display: "flex", flexDirection: "column", gap: 16, position: "sticky", top: 0, height: "100vh", overflowY: "auto" }}>
         <div className="brand" style={{ color: "#fff" }}>
           TMII Panel
         </div>
@@ -943,25 +943,55 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
               )}
               <div className="field"><label>Role Label</label><input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} required /></div>
               <div className="field">
-                <label>Permissions</label>
-                <div style={{ display: "grid", gap: 8, maxHeight: 220, overflowY: "auto" }}>
-                  {permCatalog.map((p) => (
-                    <label key={p.key} style={{ display: "flex", gap: 10, alignItems: "center", fontWeight: 400, cursor: "pointer" }}>
-                      <input
-                        type="checkbox"
-                        style={{ width: 18, height: 18, minHeight: "auto", margin: 0, flexShrink: 0 }}
-                        checked={(form.permissions || []).includes(p.key)}
-                        onChange={(e) => {
-                          const cur = form.permissions || [];
-                          setForm({
-                            ...form,
-                            permissions: e.target.checked ? [...cur, p.key] : cur.filter((x) => x !== p.key),
-                          });
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <label style={{ margin: 0 }}>Permissions ({(form.permissions || []).length}/{permCatalog.length})</label>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ minHeight: "auto", padding: "4px 8px", fontSize: 13 }}
+                    onClick={() => {
+                      const allSelected = (form.permissions || []).length === permCatalog.length;
+                      setForm({ ...form, permissions: allSelected ? [] : permCatalog.map((p) => p.key) });
+                    }}
+                  >
+                    {(form.permissions || []).length === permCatalog.length ? "Clear All" : "Select All"}
+                  </button>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 8, maxHeight: 280, overflowY: "auto", paddingRight: 4 }}>
+                  {permCatalog.map((p) => {
+                    const checked = (form.permissions || []).includes(p.key);
+                    return (
+                      <label
+                        key={p.key}
+                        style={{
+                          display: "flex",
+                          gap: 10,
+                          alignItems: "center",
+                          fontWeight: checked ? 600 : 400,
+                          fontSize: 13,
+                          padding: "10px 12px",
+                          borderRadius: 8,
+                          border: `1px solid ${checked ? "var(--green-700)" : "var(--line)"}`,
+                          background: checked ? "var(--green-100)" : "var(--white)",
+                          cursor: "pointer",
                         }}
-                      />
-                      <span>{p.label}</span>
-                    </label>
-                  ))}
+                      >
+                        <input
+                          type="checkbox"
+                          style={{ width: 17, height: 17, minHeight: "auto", margin: 0, flexShrink: 0, accentColor: "var(--green-900)" }}
+                          checked={checked}
+                          onChange={(e) => {
+                            const cur = form.permissions || [];
+                            setForm({
+                              ...form,
+                              permissions: e.target.checked ? [...cur, p.key] : cur.filter((x) => x !== p.key),
+                            });
+                          }}
+                        />
+                        <span>{p.label}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             </>
