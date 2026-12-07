@@ -29,6 +29,7 @@ func (h *Handler) ListLoyaltyRewards(c *gin.Context) {
 			"title":       services.Str(d.Data["title"]),
 			"description": services.Str(d.Data["description"]),
 			"pointsCost":  services.Int(d.Data["pointsCost"]),
+			"image":       services.Str(d.Data["image"]),
 			"active":      services.Bool(d.Data["active"]),
 		})
 	}

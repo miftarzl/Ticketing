@@ -239,15 +239,30 @@ func (s *Store) InitAndSeed(ctx context.Context) error {
 		log.Println("3 pesanan contoh dibuat di Firestore.")
 	}
 
-	// 5. Default loyalty rewards (if empty)
-	if existingRewards, err := s.FS.ListDocs(ctx, "loyalty_rewards"); err == nil && len(existingRewards) == 0 {
+	// 5. Default loyalty rewards (seed missing dummy rewards)
+	if existingRewards, err := s.FS.ListDocs(ctx, "loyalty_rewards"); err == nil {
+		hasReward := make(map[string]bool, len(existingRewards))
+		for _, r := range existingRewards {
+			hasReward[r.ID] = true
+		}
 		defaults := []map[string]any{
-			{"id": "rew-drink", "title": "Voucher Minuman Dingin", "description": "Tukarkan di booth minuman resmi kawasan TMII.", "pointsCost": 5, "active": true, "createdAt": NowISO()},
-			{"id": "rew-bike", "title": "Diskon 50% Sewa Sepeda", "description": "Berlaku untuk 1 jam sewa Sepeda Kayuh atau Sepeda Listrik.", "pointsCost": 10, "active": true, "createdAt": NowISO()},
-			{"id": "rew-gate", "title": "1x Tiket Masuk Gerbang Gratis", "description": "Gratis 1 tiket masuk gerbang TMII untuk kunjungan berikutnya.", "pointsCost": 25, "active": true, "createdAt": NowISO()},
+			{"id": "rew-drink", "title": "Voucher Minuman Dingin", "description": "Gratis 1 minuman dingin di booth resmi kawasan TMII.", "pointsCost": 5, "image": "assets/restoran.jpg", "active": true, "createdAt": NowISO()},
+			{"id": "rew-keychain", "title": "Gantungan Kunci Eksklusif TMII", "description": "Merchandise suvenir gantungan kunci edisi Taman Mini.", "pointsCost": 8, "image": "assets/museum-indonesia.jpg", "active": true, "createdAt": NowISO()},
+			{"id": "rew-bike", "title": "Diskon 50% Sewa Sepeda", "description": "Potongan 50% untuk 1 jam sewa Sepeda Kayuh atau Sepeda Listrik.", "pointsCost": 10, "image": "assets/kereta-keliling.jpg", "active": true, "createdAt": NowISO()},
+			{"id": "rew-tumbler", "title": "Tumbler / Topi Edisi TMII", "description": "Tukarkan di pusat informasi untuk 1 suvenir tumbler atau topi TMII.", "pointsCost": 18, "image": "assets/istana-anak.jpg", "active": true, "createdAt": NowISO()},
+			{"id": "rew-gate", "title": "1x Tiket Masuk Gerbang Gratis", "description": "Gratis 1 tiket masuk gerbang TMII untuk kunjungan berikutnya.", "pointsCost": 25, "image": "assets/gerbang.jpg", "active": true, "createdAt": NowISO()},
 		}
 		for _, rw := range defaults {
-			_ = s.FS.SetDoc(ctx, "loyalty_rewards", Str(rw["id"]), rw)
+			if !hasReward[Str(rw["id"])] {
+				_ = s.FS.SetDoc(ctx, "loyalty_rewards", Str(rw["id"]), rw)
+			} else {
+				for _, er := range existingRewards {
+					if er.ID == Str(rw["id"]) && Str(er.Data["image"]) == "" {
+						er.Data["image"] = rw["image"]
+						_ = s.FS.SetDoc(ctx, "loyalty_rewards", er.ID, er.Data)
+					}
+				}
+			}
 		}
 	}
 
