@@ -214,35 +214,47 @@ export function ProfilePage() {
         <p className="muted">Kelola informasi akun dan tukarkan poin loyalty kamu.</p>
       </div>
       <div className="two-column">
-        <div className="card card-pad" style={{ display: "grid", gap: 18 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div className="card card-pad" style={{ display: "grid", gap: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16, paddingBottom: 18, borderBottom: "1px solid var(--line)" }}>
             <div
               style={{
-                width: 56,
-                height: 56,
+                width: 60,
+                height: 60,
                 borderRadius: "50%",
                 background: "var(--green-900)",
                 color: "#fff",
                 display: "grid",
                 placeItems: "center",
-                fontSize: 22,
+                fontSize: 24,
                 fontWeight: 800,
+                flexShrink: 0,
               }}
             >
               {(siteUser.name || "?").trim().charAt(0).toUpperCase()}
             </div>
             <div>
-              <h2 style={{ margin: 0 }}>{siteUser.name}</h2>
-              <span className="small muted">{siteUser.email}</span>
+              <h2 style={{ margin: "0 0 4px" }}>{siteUser.name}</h2>
+              <span className="status-tag status-paid">Akun Terverifikasi</span>
             </div>
           </div>
-          <dl className="ticket-details">
-            <div><dt>Nama lengkap</dt><dd>{siteUser.name}</dd></div>
-            <div><dt>Email</dt><dd>{siteUser.email}</dd></div>
-            <div><dt>Nomor WhatsApp</dt><dd>{siteUser.whatsapp}</dd></div>
-          </dl>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link className="btn btn-outline" to="/orders">Lihat Pesanan Saya</Link>
+
+          <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, paddingBottom: 10, borderBottom: "1px solid var(--line)", flexWrap: "wrap" }}>
+              <span className="muted">Nama lengkap</span>
+              <strong>{siteUser.name}</strong>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, paddingBottom: 10, borderBottom: "1px solid var(--line)", flexWrap: "wrap" }}>
+              <span className="muted">Email</span>
+              <strong>{siteUser.email}</strong>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <span className="muted">Nomor WhatsApp</span>
+              <strong>{siteUser.whatsapp}</strong>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", paddingTop: 4 }}>
+            <Link className="btn btn-primary" to="/orders">Lihat Pesanan Saya</Link>
           </div>
         </div>
 
