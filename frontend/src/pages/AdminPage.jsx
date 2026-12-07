@@ -281,6 +281,74 @@ export function AdminPage({ defaultTab = "overview" }) {
                   </div>
                 )}
 
+                {visitorsReport?.zones?.length > 0 && (() => {
+                  const totalScanned = visitorsReport.zones.reduce((s, z) => s + (z.scannedToday || 0), 0);
+                  const totalExpected = visitorsReport.zones.reduce((s, z) => s + (z.expectedTotal || 0), 0);
+                  const scannedPct = totalExpected > 0 ? Math.min(100, Math.round((totalScanned / totalExpected) * 100)) : 0;
+                  const pending = Math.max(0, totalExpected - totalScanned);
+                  return (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+                      <article className="card chart-card" style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
+                        <div
+                          aria-label={`Check-in ratio ${scannedPct}%`}
+                          style={{
+                            width: 132,
+                            height: 132,
+                            borderRadius: "50%",
+                            background: `conic-gradient(var(--green-700) 0% ${scannedPct}%, var(--sand-strong) ${scannedPct}% 100%)`,
+                            display: "grid",
+                            placeItems: "center",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: 86,
+                              height: 86,
+                              borderRadius: "50%",
+                              background: "var(--white)",
+                              display: "grid",
+                              placeItems: "center",
+                              fontWeight: 800,
+                              fontSize: 20,
+                              color: "var(--green-950)",
+                            }}
+                          >
+                            {scannedPct}%
+                          </div>
+                        </div>
+                        <div style={{ display: "grid", gap: 6 }}>
+                          <h3 style={{ margin: 0 }}>Buyers vs Arrived Visitors</h3>
+                          <div className="small">
+                            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: "var(--green-700)", marginRight: 6 }} />
+                            Arrived / Scanned Today: <strong>{totalScanned}</strong>
+                          </div>
+                          <div className="small">
+                            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: "var(--sand-strong)", marginRight: 6 }} />
+                            Not Yet Arrived: <strong>{pending}</strong> (of {totalExpected} expected)
+                          </div>
+                        </div>
+                      </article>
+
+                      <article className="card chart-card">
+                        <h3>Daily Scanned Visitors (14 Days)</h3>
+                        <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 120, paddingTop: 12 }}>
+                          {(visitorsReport.daily || []).map((d) => {
+                            const max = Math.max(1, ...(visitorsReport.daily || []).map((x) => x.visitors));
+                            const h = Math.max(6, Math.round((d.visitors / max) * 95));
+                            return (
+                              <div key={d.date} title={`${d.label}: ${d.visitors} visitors`} style={{ flex: 1, display: "grid", gap: 4, justifyItems: "center" }}>
+                                <div style={{ width: "100%", height: h, background: "var(--tosca)", borderRadius: 4 }} />
+                                <span className="small muted" style={{ fontSize: 10 }}>{d.label.split(" ")[0]}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </article>
+                    </div>
+                  );
+                })()}
+
                 {visitorsReport?.zones?.length > 0 && (
                   <div className="card card-pad">
                     <h3>Visitor Monitoring by Attraction ({visitorsReport.date})</h3>
