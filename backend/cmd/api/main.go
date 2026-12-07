@@ -57,6 +57,7 @@ func main() {
 
 		api.GET("/config", h.GetConfig)
 		api.GET("/catalog", h.GetCatalog)
+		api.GET("/rentals/availability", h.GetRentalAvailability)
 
 		api.POST("/register", h.Register)
 		api.POST("/login", h.Login)
@@ -101,6 +102,9 @@ func main() {
 			admin.POST("/roles", h.AdminCreateRole)
 			admin.PUT("/roles/:name", h.AdminUpdateRole)
 			admin.DELETE("/roles/:name", h.AdminDeleteRole)
+
+			admin.GET("/stocks", h.AdminGetStocks)
+			admin.PUT("/stocks", h.AdminUpdateStocks)
 		}
 	}
 

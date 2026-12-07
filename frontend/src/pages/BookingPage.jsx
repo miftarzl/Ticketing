@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { rememberGuestContact, useApp } from "../context/AppContext";
 import { apiRequest, formatIDR, formatVisitDate, todayJakarta, validateEmail, validateWhatsApp, visitorsText } from "../lib/api";
@@ -13,6 +13,7 @@ export function BookingPage() {
     cartSubtotal,
     visitorCount,
     setTicketQty,
+    setTicketSlot,
     removeTicket,
     clearCart,
     siteUser,
@@ -39,8 +40,21 @@ export function BookingPage() {
   const [buyerWA, setBuyerWA] = useState(siteUser?.whatsapp || "");
   const [buyerEmail, setBuyerEmail] = useState(siteUser?.email || "");
   const [paymentMethod, setPaymentMethod] = useState(catalog.paymentMethods?.[0]?.id || "qris");
+  const [availability, setAvailability] = useState({});
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest(`/api/rentals/availability?date=${encodeURIComponent(visitDate)}`)
+      .then((res) => {
+        if (active) setAvailability(res.availability || {});
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [visitDate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -69,6 +83,7 @@ export function BookingPage() {
       const items = cartEntries.map(({ ticket, qty }) => ({
         id: ticket.id,
         qty: ticket.perPerson ? totalVisitors : qty,
+        ...(ticket.requiresSlot ? { timeSlot: cart.slots?.[ticket.id] || catalog.timeSlots?.[0] || "09:00" } : {}),
       }));
       const cleanWA = buyerWA.trim();
       const res = await apiRequest("/api/orders", {
@@ -138,12 +153,40 @@ export function BookingPage() {
                         <strong>{formatIDR(ticket.price * visitorCount)}</strong>
                       </div>
                     ) : (
-                      <div key={ticket.id} className="checkout-item">
+                      <div key={ticket.id} className="checkout-item" style={{ flexWrap: "wrap" }}>
                         <div>
                           <strong>{ticket.name}</strong>
                           <span>
                             {formatIDR(ticket.price)} per {ticket.unit}
                           </span>
+                          {ticket.requiresSlot && (
+                            <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                              <label className="small" htmlFor={`slot-${ticket.id}`}>
+                                Jam main:
+                              </label>
+                              <select
+                                id={`slot-${ticket.id}`}
+                                value={cart.slots?.[ticket.id] || catalog.timeSlots?.[0] || "09:00"}
+                                onChange={(e) => setTicketSlot(ticket.id, e.target.value)}
+                                style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid var(--line)" }}
+                              >
+                                {(catalog.timeSlots || []).map((s) => (
+                                  <option key={s} value={s}>
+                                    {s} WIB
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="small muted">
+                                Tersisa:{" "}
+                                <strong>
+                                  {availability[ticket.id]?.[cart.slots?.[ticket.id] || catalog.timeSlots?.[0] || "09:00"] ??
+                                    ticket.defaultStock ??
+                                    0}
+                                </strong>{" "}
+                                unit
+                              </span>
+                            </div>
+                          )}
                         </div>
                         <div className="qty-control">
                           <button type="button" onClick={() => setTicketQty(ticket.id, qty - 1)}>

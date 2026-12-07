@@ -18,6 +18,8 @@ type Ticket struct {
 	Price            int    `json:"price"`
 	Unit             string `json:"unit"`
 	PerPerson        bool   `json:"perPerson,omitempty"`
+	RequiresSlot     bool   `json:"requiresSlot,omitempty"`
+	DefaultStock     int    `json:"defaultStock,omitempty"`
 	CapacityAdults   int    `json:"capacityAdults,omitempty"`
 	CapacityChildren int    `json:"capacityChildren,omitempty"`
 	Category         string `json:"category"`
@@ -27,6 +29,8 @@ type Ticket struct {
 	Width            int    `json:"width"`
 	Height           int    `json:"height"`
 }
+
+var TimeSlots = []string{"08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"}
 
 type Wahana struct {
 	Name     string `json:"name"`
@@ -88,6 +92,24 @@ var Tickets = []Ticket{
 		Description: "Film budaya di layar raksasa berbentuk keong emas.",
 		Price:       35000, Unit: "orang", PerPerson: true, Category: "wahana", Layout: "row",
 		Image: "assets/keong-mas.jpg", ImageAlt: "Teater IMAX Keong Mas di TMII", Width: 1280, Height: 720,
+	},
+	{
+		ID: "sepeda-biasa", Color: "daun", Name: "Sepeda Kayuh",
+		Description: "Sewa sepeda kayuh untuk keliling area danau dan anjungan. Pilih jam main saat pemesanan.",
+		Price:       25000, Unit: "unit / jam", RequiresSlot: true, DefaultStock: 15, Category: "sewa", Layout: "row",
+		Image: "assets/kereta-keliling.jpg", ImageAlt: "Jalur sepeda dan transportasi keliling di TMII", Width: 1280, Height: 720,
+	},
+	{
+		ID: "sepeda-listrik", Color: "tosca", Name: "Sepeda Listrik",
+		Description: "Sewa sepeda listrik santai tanpa capek mengayuh. Pilih jam main saat pemesanan.",
+		Price:       50000, Unit: "unit / jam", RequiresSlot: true, DefaultStock: 10, Category: "sewa", Layout: "row",
+		Image: "assets/kereta-keliling.jpg", ImageAlt: "Sepeda listrik dan angkutan kawasan TMII", Width: 1280, Height: 720,
+	},
+	{
+		ID: "bebek-bebekan", Color: "nila", Name: "Perahu Bebek-Bebekan",
+		Description: "Permainan perahu kayuh berbentuk bebek di Danau Archipelago. Pilih jam main saat pemesanan.",
+		Price:       40000, Unit: "unit / sesi", RequiresSlot: true, DefaultStock: 8, Category: "sewa", Layout: "row",
+		Image: "assets/danau-archipelago.jpg", ImageAlt: "Danau Archipelago TMII untuk perahu bebek-bebekan", Width: 1280, Height: 960,
 	},
 }
 

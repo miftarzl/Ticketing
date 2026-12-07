@@ -105,7 +105,9 @@ export function TicketPage() {
 
   const scanCode = order.ticket?.scanCode || order.ticket?.id || order.code;
   const barcodeSrc = barcodeDataURL(scanCode);
-  const itemsText = (order.items || []).map((it) => `${it.qty} x ${ticketById(it.id)?.name || it.id}`).join(" dan ");
+  const itemsText = (order.items || [])
+    .map((it) => `${it.qty} x ${ticketById(it.id)?.name || it.id}${it.timeSlot ? ` (${it.timeSlot})` : ""}`)
+    .join(" dan ");
 
   const handleResend = async () => {
     setResending(true);

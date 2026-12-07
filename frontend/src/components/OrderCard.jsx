@@ -34,7 +34,9 @@ export function OrderCard({ order, showBuyer = false, onOrderUpdated }) {
     return () => clearInterval(id);
   }, [order, onOrderUpdated]);
 
-  const itemsTitle = (order.items || []).map((i) => ticketById(i.id)?.name || i.id).join(" dan ");
+  const itemsTitle = (order.items || [])
+    .map((i) => `${ticketById(i.id)?.name || i.id}${i.timeSlot ? ` (${i.timeSlot})` : ""}`)
+    .join(" dan ");
 
   const handleCancel = async () => {
     setBusy(true);

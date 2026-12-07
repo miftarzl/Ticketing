@@ -7,6 +7,7 @@ const CATEGORY_LABELS = {
   wajib: "Tiket wajib",
   budaya: "Budaya",
   wahana: "Wahana",
+  sewa: "Sewa & Permainan",
 };
 
 export function TicketsPage() {

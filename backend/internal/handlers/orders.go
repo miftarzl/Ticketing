@@ -38,6 +38,7 @@ func (h *Handler) GetCatalog(c *gin.Context) {
 		"tickets":          catalog.Tickets,
 		"wahana":           catalog.WahanaList,
 		"paymentMethods":   catalog.PaymentMethods,
+		"timeSlots":        catalog.TimeSlots,
 		"serviceFee":       catalog.ServiceFee,
 		"defaultVisitDate": catalog.DefaultVisitDate,
 		"coordinates":      catalog.Coordinates,
@@ -82,8 +83,9 @@ func (h *Handler) CreateOrder(c *gin.Context) {
 		Children      int    `json:"children"`
 		PaymentMethod string `json:"paymentMethod"`
 		Items         []struct {
-			ID  string `json:"id"`
-			Qty int    `json:"qty"`
+			ID       string `json:"id"`
+			Qty      int    `json:"qty"`
+			TimeSlot string `json:"timeSlot"`
 		} `json:"items"`
 		Buyer struct {
 			Name     string `json:"name"`
@@ -96,11 +98,45 @@ func (h *Handler) CreateOrder(c *gin.Context) {
 		return
 	}
 
+	visitDate := strings.TrimSpace(body.Date)
+	stocks := h.getStockMap(ctx)
+	booked := h.bookedQtyBySlot(ctx, visitDate)
+
 	items := make([]map[string]any, 0)
 	for _, it := range body.Items {
-		if _, ok := catalog.TicketByID(it.ID); ok && it.Qty > 0 {
-			items = append(items, map[string]any{"id": it.ID, "qty": it.Qty})
+		t, ok := catalog.TicketByID(it.ID)
+		if !ok || it.Qty <= 0 {
+			continue
 		}
+		itemMap := map[string]any{"id": it.ID, "qty": it.Qty}
+		if t.RequiresSlot {
+			slot := strings.TrimSpace(it.TimeSlot)
+			validSlot := false
+			for _, s := range catalog.TimeSlots {
+				if s == slot {
+					validSlot = true
+					break
+				}
+			}
+			if !validSlot {
+				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Pilih jam main untuk %s.", t.Name)})
+				return
+			}
+			used := 0
+			if booked[it.ID] != nil {
+				used = booked[it.ID][slot]
+			}
+			remaining := stocks[it.ID] - used
+			if it.Qty > remaining {
+				if remaining < 0 {
+					remaining = 0
+				}
+				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Stok %s untuk jam %s tidak mencukupi (tersisa %d unit).", t.Name, slot, remaining)})
+				return
+			}
+			itemMap["timeSlot"] = slot
+		}
+		items = append(items, itemMap)
 	}
 	if len(items) == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Keranjang masih kosong."})

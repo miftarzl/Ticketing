@@ -71,6 +71,7 @@ export function AppProvider({ children }) {
     tickets: [],
     wahana: [],
     paymentMethods: [],
+    timeSlots: [],
   });
   const [catalogLoaded, setCatalogLoaded] = useState(false);
 
@@ -98,6 +99,7 @@ export function AppProvider({ children }) {
           tickets: cat.tickets || [],
           wahana: cat.wahana || [],
           paymentMethods: cat.paymentMethods || [],
+          timeSlots: cat.timeSlots || [],
         });
         setCatalogLoaded(true);
       })
@@ -199,8 +201,18 @@ export function AppProvider({ children }) {
     [updateCart],
   );
 
+  const setTicketSlot = useCallback(
+    (ticketId, timeSlot) => {
+      updateCart((prev) => ({
+        ...prev,
+        slots: { ...(prev.slots || {}), [ticketId]: timeSlot },
+      }));
+    },
+    [updateCart],
+  );
+
   const clearCart = useCallback(() => {
-    updateCart((prev) => ({ ...prev, items: {}, adults: 1, children: 0 }));
+    updateCart((prev) => ({ ...prev, items: {}, slots: {}, adults: 1, children: 0 }));
   }, [updateCart]);
 
   const setSession = useCallback((area, data) => {
@@ -295,6 +307,7 @@ export function AppProvider({ children }) {
     addTicket,
     removeTicket,
     setTicketQty,
+    setTicketSlot,
     clearCart,
     siteUser: siteSession?.user || null,
     adminUser: adminSession?.user || null,

@@ -17,6 +17,8 @@ export function AdminPage({ defaultTab = "overview" }) {
   const [roles, setRoles] = useState([]);
   const [permCatalog, setPermCatalog] = useState([]);
   const [scanLogs, setScanLogs] = useState([]);
+  const [stockItems, setStockItems] = useState([]);
+  const [savingStocks, setSavingStocks] = useState(false);
 
   const [userQuery, setUserQuery] = useState("");
   const [orderQuery, setOrderQuery] = useState("");
@@ -41,6 +43,7 @@ export function AdminPage({ defaultTab = "overview" }) {
       if (hasPermission("dashboard", "admin")) {
         tasks.push(apiRequest("/api/admin/stats", { area: "admin" }).then((r) => setStats(r.stats)));
         tasks.push(apiRequest("/api/admin/overview", { area: "admin" }).then((r) => setOverview(r.overview)));
+        tasks.push(apiRequest("/api/admin/stocks", { area: "admin" }).then((r) => setStockItems(r.items || [])));
       }
       if (hasPermission("revenue", "admin")) {
         tasks.push(apiRequest("/api/admin/revenue", { area: "admin" }).then((r) => setRevenue(r.revenue)));
@@ -133,6 +136,11 @@ export function AdminPage({ defaultTab = "overview" }) {
               Pesanan
             </button>
           )}
+          {hasPermission("orders.update", "admin") && (
+            <button className={`btn ${tab === "stocks" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("stocks")}>
+              Stok Sewa
+            </button>
+          )}
           {hasPermission("users.read", "admin") && (
             <button className={`btn ${tab === "users" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("users")}>
               Pengguna
@@ -176,6 +184,7 @@ export function AdminPage({ defaultTab = "overview" }) {
           <h1 style={{ margin: 0 }}>
             {tab === "overview" && "Ringkasan Operasional"}
             {tab === "orders" && "Kelola Pesanan"}
+            {tab === "stocks" && "Kelola Stok Sewa & Permainan"}
             {tab === "users" && "Kelola Pengguna"}
             {tab === "roles" && "Kelola Peran"}
             {tab === "logs" && "Log Pemindaian"}
@@ -337,6 +346,70 @@ export function AdminPage({ defaultTab = "overview" }) {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            )}
+
+            {tab === "stocks" && (
+              <div className="card card-pad">
+                <p className="muted" style={{ marginBottom: 16 }}>
+                  Atur jumlah unit maksimal yang tersedia per jam/sesi untuk sepeda, sepeda listrik, dan permainan.
+                </p>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setSavingStocks(true);
+                    try {
+                      const stocks = {};
+                      stockItems.forEach((it) => {
+                        stocks[it.id] = Number(it.stock) || 0;
+                      });
+                      await apiRequest("/api/admin/stocks", {
+                        method: "PUT",
+                        body: { stocks },
+                        area: "admin",
+                      });
+                      toast("Stok sewa berhasil diperbarui.");
+                    } catch (err) {
+                      toast(err.message, "error");
+                    } finally {
+                      setSavingStocks(false);
+                    }
+                  }}
+                >
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr><th>Item Sewa / Permainan</th><th>Satuan</th><th>Harga</th><th>Stok Tersedia</th></tr>
+                      </thead>
+                      <tbody>
+                        {stockItems.map((it) => (
+                          <tr key={it.id}>
+                            <td><strong>{it.name}</strong></td>
+                            <td>{it.unit}</td>
+                            <td>{formatIDR(it.price)}</td>
+                            <td>
+                              <input
+                                type="number"
+                                min="0"
+                                value={it.stock}
+                                onChange={(e) => {
+                                  const val = Math.max(0, Number(e.target.value) || 0);
+                                  setStockItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, stock: val } : x)));
+                                }}
+                                style={{ width: 90, padding: "6px 10px", border: "1px solid var(--line)", borderRadius: 6 }}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style={{ marginTop: 16 }}>
+                    <button className="btn btn-primary" type="submit" disabled={savingStocks}>
+                      {savingStocks ? "Menyimpan..." : "Simpan Stok"}
+                    </button>
+                  </div>
+                </form>
               </div>
             )}
 
