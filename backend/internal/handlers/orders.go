@@ -239,7 +239,7 @@ func (h *Handler) CreateOrder(c *gin.Context) {
 	}
 
 	visitDate := strings.TrimSpace(body.Date)
-	stocks := h.getStockMap(ctx)
+	slotStocks := h.getSlotStockMap(ctx)
 	booked := h.bookedQtyBySlot(ctx, visitDate)
 
 	items := make([]map[string]any, 0)
@@ -266,7 +266,7 @@ func (h *Handler) CreateOrder(c *gin.Context) {
 			if booked[it.ID] != nil {
 				used = booked[it.ID][slot]
 			}
-			remaining := stocks[it.ID] - used
+			remaining := slotStocks[it.ID][slot] - used
 			if it.Qty > remaining {
 				if remaining < 0 {
 					remaining = 0

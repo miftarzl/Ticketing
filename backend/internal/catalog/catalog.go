@@ -96,19 +96,19 @@ var Tickets = []Ticket{
 	{
 		ID: "sepeda-biasa", Color: "daun", Name: "Sepeda Kayuh",
 		Description: "Sewa sepeda kayuh untuk keliling area danau dan anjungan. Pilih jam main saat pemesanan.",
-		Price:       25000, Unit: "unit / jam", RequiresSlot: true, DefaultStock: 15, Category: "sewa", Layout: "row",
+		Price:       25000, Unit: "unit / jam", RequiresSlot: true, DefaultStock: 25, Category: "sewa", Layout: "row",
 		Image: "assets/kereta-keliling.jpg", ImageAlt: "Jalur sepeda dan transportasi keliling di TMII", Width: 1280, Height: 720,
 	},
 	{
 		ID: "sepeda-listrik", Color: "tosca", Name: "Sepeda Listrik",
 		Description: "Sewa sepeda listrik santai tanpa capek mengayuh. Pilih jam main saat pemesanan.",
-		Price:       50000, Unit: "unit / jam", RequiresSlot: true, DefaultStock: 10, Category: "sewa", Layout: "row",
+		Price:       50000, Unit: "unit / jam", RequiresSlot: true, DefaultStock: 25, Category: "sewa", Layout: "row",
 		Image: "assets/kereta-keliling.jpg", ImageAlt: "Sepeda listrik dan angkutan kawasan TMII", Width: 1280, Height: 720,
 	},
 	{
 		ID: "bebek-bebekan", Color: "nila", Name: "Perahu Bebek-Bebekan",
 		Description: "Permainan perahu kayuh berbentuk bebek di Danau Archipelago. Pilih jam main saat pemesanan.",
-		Price:       40000, Unit: "unit / sesi", RequiresSlot: true, DefaultStock: 8, Category: "sewa", Layout: "row",
+		Price:       40000, Unit: "unit / sesi", RequiresSlot: true, DefaultStock: 25, Category: "sewa", Layout: "row",
 		Image: "assets/danau-archipelago.jpg", ImageAlt: "Danau Archipelago TMII untuk perahu bebek-bebekan", Width: 1280, Height: 960,
 	},
 }

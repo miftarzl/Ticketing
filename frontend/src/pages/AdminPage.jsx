@@ -4,7 +4,7 @@ import { useApp } from "../context/AppContext";
 import { apiRequest, formatIDR, formatVisitDate, sha256 } from "../lib/api";
 
 export function AdminPage({ defaultTab = "overview" }) {
-  const { adminUser, hasPermission, logout, getOrderTotal, ticketById, toast } = useApp();
+  const { adminUser, catalog, hasPermission, logout, getOrderTotal, ticketById, toast } = useApp();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState(defaultTab);
@@ -18,6 +18,7 @@ export function AdminPage({ defaultTab = "overview" }) {
   const [permCatalog, setPermCatalog] = useState([]);
   const [scanLogs, setScanLogs] = useState([]);
   const [stockItems, setStockItems] = useState([]);
+  const [stockSlots, setStockSlots] = useState([]);
   const [savingStocks, setSavingStocks] = useState(false);
   const [rewards, setRewards] = useState([]);
 
@@ -44,7 +45,12 @@ export function AdminPage({ defaultTab = "overview" }) {
       if (hasPermission("dashboard", "admin")) {
         tasks.push(apiRequest("/api/admin/stats", { area: "admin" }).then((r) => setStats(r.stats)));
         tasks.push(apiRequest("/api/admin/overview", { area: "admin" }).then((r) => setOverview(r.overview)));
-        tasks.push(apiRequest("/api/admin/stocks", { area: "admin" }).then((r) => setStockItems(r.items || [])));
+        tasks.push(
+          apiRequest("/api/admin/stocks", { area: "admin" }).then((r) => {
+            setStockItems(r.items || []);
+            setStockSlots(r.timeSlots?.length ? r.timeSlots : catalog.timeSlots || ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"]);
+          }),
+        );
       }
       if (hasPermission("revenue", "admin")) {
         tasks.push(apiRequest("/api/admin/revenue", { area: "admin" }).then((r) => setRevenue(r.revenue)));
@@ -361,23 +367,23 @@ export function AdminPage({ defaultTab = "overview" }) {
             {tab === "stocks" && (
               <div className="card card-pad">
                 <p className="muted" style={{ marginBottom: 16 }}>
-                  Atur jumlah unit maksimal yang tersedia per jam/sesi untuk sepeda, sepeda listrik, dan permainan.
+                  Set available unit quota per hour for bicycles, electric bicycles, and duck boats.
                 </p>
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
                     setSavingStocks(true);
                     try {
-                      const stocks = {};
+                      const slotStocks = {};
                       stockItems.forEach((it) => {
-                        stocks[it.id] = Number(it.stock) || 0;
+                        slotStocks[it.id] = it.slotStocks || {};
                       });
                       await apiRequest("/api/admin/stocks", {
                         method: "PUT",
-                        body: { stocks },
+                        body: { slotStocks },
                         area: "admin",
                       });
-                      toast("Stok sewa berhasil diperbarui.");
+                      toast("Hourly rental stock updated.");
                     } catch (err) {
                       toast(err.message, "error");
                     } finally {
@@ -388,26 +394,62 @@ export function AdminPage({ defaultTab = "overview" }) {
                   <div className="table-wrap">
                     <table className="data-table">
                       <thead>
-                        <tr><th>Item Sewa / Permainan</th><th>Satuan</th><th>Harga</th><th>Stok Tersedia</th></tr>
+                        <tr>
+                          <th>Rental Item</th>
+                          <th>Set All Hours</th>
+                          {stockSlots.map((slot) => (
+                            <th key={slot}>{slot}</th>
+                          ))}
+                        </tr>
                       </thead>
                       <tbody>
                         {stockItems.map((it) => (
                           <tr key={it.id}>
-                            <td><strong>{it.name}</strong></td>
-                            <td>{it.unit}</td>
-                            <td>{formatIDR(it.price)}</td>
+                            <td>
+                              <strong>{it.name}</strong>
+                              <br />
+                              <span className="small muted">{formatIDR(it.price)} / {it.unit}</span>
+                            </td>
                             <td>
                               <input
                                 type="number"
                                 min="0"
-                                value={it.stock}
+                                placeholder="All"
+                                title="Isi untuk menyamakan semua jam"
                                 onChange={(e) => {
+                                  if (e.target.value === "") return;
                                   const val = Math.max(0, Number(e.target.value) || 0);
-                                  setStockItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, stock: val } : x)));
+                                  const nextSlots = {};
+                                  stockSlots.forEach((s) => {
+                                    nextSlots[s] = val;
+                                  });
+                                  setStockItems((prev) =>
+                                    prev.map((x) => (x.id === it.id ? { ...x, slotStocks: nextSlots } : x)),
+                                  );
                                 }}
-                                style={{ width: 90, padding: "6px 10px", border: "1px solid var(--line)", borderRadius: 6 }}
+                                style={{ width: 70, padding: "6px 8px", border: "1px solid var(--green-700)", borderRadius: 6, background: "var(--green-100)" }}
                               />
                             </td>
+                            {stockSlots.map((slot) => (
+                              <td key={slot}>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={it.slotStocks?.[slot] ?? 0}
+                                  onChange={(e) => {
+                                    const val = Math.max(0, Number(e.target.value) || 0);
+                                    setStockItems((prev) =>
+                                      prev.map((x) =>
+                                        x.id === it.id
+                                          ? { ...x, slotStocks: { ...(x.slotStocks || {}), [slot]: val } }
+                                          : x,
+                                      ),
+                                    );
+                                  }}
+                                  style={{ width: 62, padding: "6px 8px", border: "1px solid var(--line)", borderRadius: 6 }}
+                                />
+                              </td>
+                            ))}
                           </tr>
                         ))}
                       </tbody>
@@ -415,7 +457,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                   </div>
                   <div style={{ marginTop: 16 }}>
                     <button className="btn btn-primary" type="submit" disabled={savingStocks}>
-                      {savingStocks ? "Menyimpan..." : "Simpan Stok"}
+                      {savingStocks ? "Saving..." : "Save Hourly Stock"}
                     </button>
                   </div>
                 </form>
