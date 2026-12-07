@@ -1,42 +1,61 @@
 import { useState } from "react";
 import { OrderCard } from "../components/OrderCard";
 import { rememberGuestContact, useApp } from "../context/AppContext";
-import { apiRequest, validateEmail, validateWhatsApp } from "../lib/api";
+import { apiRequest, validateEmail } from "../lib/api";
 
 export function LookupPage() {
   const { toast } = useApp();
-  const [contact, setContact] = useState("");
-  const [code, setCode] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | loading | found | notfound
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [step, setStep] = useState("request"); // request | verify | done
+  const [devHint, setDevHint] = useState("");
   const [orders, setOrders] = useState([]);
-  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const handleRequestOTP = async (e) => {
     e.preventDefault();
-    const cleanCode = code.trim().toUpperCase();
-    const cleanContact = contact.trim().toLowerCase();
-    const nextErr = {};
-    if (!validateEmail(cleanContact) && !validateWhatsApp(cleanContact)) {
-      nextErr.contact = "Isi nomor WhatsApp atau email yang dipakai saat memesan.";
+    const cleanEmail = email.trim().toLowerCase();
+    if (!validateEmail(cleanEmail)) {
+      toast("Masukkan alamat email yang benar.", "error");
+      return;
     }
-    if (cleanCode && !/^TMII-\d{4}-\d{4}$/.test(cleanCode)) {
-      nextErr.code = "Format kode pesanan: TMII-2026-0000 (atau kosongkan).";
-    }
-    setErrors(nextErr);
-    if (Object.keys(nextErr).length > 0) return;
-
-    setStatus("loading");
+    setLoading(true);
     try {
-      const params = new URLSearchParams({ contact: cleanContact });
-      if (cleanCode) params.set("code", cleanCode);
-      const res = await apiRequest(`/api/orders/lookup?${params.toString()}`);
-      rememberGuestContact(cleanContact);
-      setOrders(res.orders || []);
-      setStatus("found");
+      const res = await apiRequest("/api/orders/lookup/request-otp", {
+        method: "POST",
+        body: { email: cleanEmail },
+      });
+      setDevHint(res.devOtp ? `Kode OTP (simulasi): ${res.devOtp}` : "");
+      setStep("verify");
+      toast(res.message || "Kode OTP dikirim ke email kamu.");
     } catch (err) {
-      setOrders([]);
-      setStatus("notfound");
       toast(err.message, "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOTP = async (e) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanOTP = otp.trim();
+    if (!cleanOTP) {
+      toast("Masukkan kode OTP 6 digit dari email kamu.", "error");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await apiRequest("/api/orders/lookup/verify-otp", {
+        method: "POST",
+        body: { email: cleanEmail, otp: cleanOTP },
+      });
+      rememberGuestContact(cleanEmail);
+      setOrders(res.orders || []);
+      setStep("done");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -44,61 +63,75 @@ export function LookupPage() {
     <div className="container">
       <div className="page-head">
         <h1>Cek Pesanan</h1>
-        <p>Masukkan email atau nomor WhatsApp yang dipakai saat memesan. Kode pesanan bersifat opsional.</p>
+        <p>Masukkan email yang dipakai saat memesan, lalu verifikasi dengan kode OTP yang dikirim ke emailmu.</p>
       </div>
       <div className="two-column">
-        <form className="card card-pad" onSubmit={handleSubmit} noValidate>
-          <div className="field">
-            <label htmlFor="lookup-contact">Email atau WhatsApp pemesan</label>
-            <input
-              id="lookup-contact"
-              type="text"
-              placeholder="nama@email.com atau 08xxxxxxxxxx"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              autoComplete="email"
-            />
-            {errors.contact && <span className="error">{errors.contact}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="lookup-code">Kode pesanan (opsional)</label>
-            <input
-              id="lookup-code"
-              type="text"
-              placeholder="Kosongkan untuk lihat semua pesananmu"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoComplete="off"
-            />
-            {errors.code && <span className="error">{errors.code}</span>}
-          </div>
-          <button className="btn btn-primary" type="submit" disabled={status === "loading"}>
-            {status === "loading" ? "Mencari..." : "Cari pesanan"}
-          </button>
-        </form>
+        <div className="card card-pad">
+          {step === "request" ? (
+            <form onSubmit={handleRequestOTP} noValidate>
+              <div className="field">
+                <label htmlFor="lookup-email">Email pemesan</label>
+                <input
+                  id="lookup-email"
+                  type="email"
+                  placeholder="nama@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                />
+              </div>
+              <button className="btn btn-primary" type="submit" disabled={loading}>
+                {loading ? "Mengirim OTP..." : "Kirim Kode OTP"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOTP} noValidate>
+              <div className="field">
+                <label htmlFor="lookup-otp">Kode OTP untuk {email.trim().toLowerCase()}</label>
+                <input
+                  id="lookup-otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="6 digit kode OTP"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  autoComplete="one-time-code"
+                />
+                {devHint && <span className="hint">{devHint}</span>}
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <button className="btn btn-primary" type="submit" disabled={loading}>
+                  {loading ? "Memverifikasi..." : "Verifikasi & Lihat Pesanan"}
+                </button>
+                <button
+                  className="btn btn-ghost"
+                  type="button"
+                  onClick={() => {
+                    setStep("request");
+                    setOtp("");
+                    setDevHint("");
+                  }}
+                >
+                  Ganti email
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
 
         <section aria-live="polite">
-          {status === "idle" && (
+          {step !== "done" ? (
             <div className="card empty-state">
-              <h3>Belum ada pencarian</h3>
-              <p>
-                Hasil pencarian akan tampil di sini. Untuk contoh, masukkan email <strong>nama@email.com</strong>.
-              </p>
+              <h3>Menunggu verifikasi OTP</h3>
+              <p>Setelah verifikasi email berhasil, seluruh pesananmu akan tampil di sini.</p>
             </div>
-          )}
-          {status === "loading" && (
-            <div className="card card-pad" role="status">
-              <h3>Sedang memuat</h3>
-              <p className="muted">Mengambil pesanan kamu dari Firestore lewat server Go...</p>
+          ) : orders.length === 0 ? (
+            <div className="card empty-state">
+              <h3>Belum ada pesanan</h3>
+              <p>Belum ada pesanan yang tercatat untuk email {email.trim().toLowerCase()}.</p>
             </div>
-          )}
-          {status === "notfound" && (
-            <div className="card empty-state" role="alert">
-              <h3>Pesanan tidak ditemukan</h3>
-              <p>Tidak ada pesanan yang cocok dengan email/WhatsApp tersebut.</p>
-            </div>
-          )}
-          {status === "found" && orders.length > 0 && (
+          ) : (
             <div style={{ display: "grid", gap: 16 }}>
               {orders.map((ord) => (
                 <OrderCard

@@ -309,19 +309,59 @@ func (s *Store) HasAnyAdminPerm(ctx context.Context, user map[string]any) bool {
 	return len(s.PermissionsFor(ctx, role)) > 0
 }
 
+func (s *Store) ComputeLoyaltyPoints(ctx context.Context, email string) int {
+	if s.FS == nil || email == "" {
+		return 0
+	}
+	docs, err := s.FS.ListDocs(ctx, "orders")
+	if err != nil {
+		return 0
+	}
+	clean := strings.ToLower(strings.TrimSpace(email))
+	points := 0
+	for _, d := range docs {
+		if Str(d.Data["status"]) != "paid" {
+			continue
+		}
+		owner := strings.ToLower(Str(d.Data["ownerEmail"]))
+		buyer, _ := d.Data["buyer"].(map[string]any)
+		buyerEmail := strings.ToLower(Str(buyer["email"]))
+		if owner != clean && buyerEmail != clean {
+			continue
+		}
+		total := Int(d.Data["serviceFee"])
+		if rawItems, ok := d.Data["items"].([]any); ok {
+			for _, ri := range rawItems {
+				m, _ := ri.(map[string]any)
+				if t, ok := catalog.TicketByID(Str(m["id"])); ok {
+					total += t.Price * Int(m["qty"])
+				}
+			}
+		}
+		pts := total / 10000
+		if pts < 1 && total > 0 {
+			pts = 1
+		}
+		points += pts
+	}
+	return points
+}
+
 func (s *Store) PublicUser(ctx context.Context, user map[string]any) map[string]any {
 	role := Str(user["role"])
 	if role == "" {
 		role = "user"
 	}
+	email := Str(user["email"])
 	return map[string]any{
 		"id":                 Int(user["id"]),
 		"name":               Str(user["name"]),
-		"email":              Str(user["email"]),
+		"email":              email,
 		"whatsapp":           Str(user["whatsapp"]),
 		"role":               role,
 		"permissions":        s.PermissionsFor(ctx, role),
 		"mustChangePassword": Bool(user["mustChangePassword"]),
+		"points":             s.ComputeLoyaltyPoints(ctx, email),
 	}
 }
 

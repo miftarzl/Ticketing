@@ -110,7 +110,22 @@ export function RegisterPage() {
 }
 
 export function ProfilePage() {
-  const { siteUser } = useApp();
+  const { siteUser, setSession } = useApp();
+  const [points, setPoints] = useState(siteUser?.points ?? 0);
+
+  useEffect(() => {
+    if (!siteUser) return;
+    apiRequest("/api/me")
+      .then((res) => {
+        if (res.user) {
+          setPoints(res.user.points ?? 0);
+          const stored = JSON.parse(localStorage.getItem("tmii-session-v2") || "{}");
+          if (stored?.token) setSession("site", { ...stored, user: res.user });
+        }
+      })
+      .catch(() => {});
+  }, [siteUser?.email]);
+
   if (!siteUser) {
     return (
       <div className="container">
@@ -124,12 +139,21 @@ export function ProfilePage() {
   return (
     <div className="container">
       <div className="page-head"><h1>Profil saya</h1></div>
-      <div className="card card-pad">
-        <dl className="ticket-details">
-          <div><dt>Nama</dt><dd>{siteUser.name}</dd></div>
-          <div><dt>Email</dt><dd>{siteUser.email}</dd></div>
-          <div><dt>WhatsApp</dt><dd>{siteUser.whatsapp}</dd></div>
-        </dl>
+      <div className="two-column">
+        <div className="card card-pad">
+          <dl className="ticket-details">
+            <div><dt>Nama</dt><dd>{siteUser.name}</dd></div>
+            <div><dt>Email</dt><dd>{siteUser.email}</dd></div>
+            <div><dt>WhatsApp</dt><dd>{siteUser.whatsapp}</dd></div>
+          </dl>
+        </div>
+        <div className="card card-pad">
+          <span className="kicker">Loyalty Member</span>
+          <h2 style={{ margin: "6px 0" }}>{points} Poin</h2>
+          <p className="small muted">
+            Dapatkan 1 poin setiap transaksi lunas Rp 10.000. Pembelian sebelumnya tanpa login dengan email yang sama otomatis tercatat ke poin akunmu.
+          </p>
+        </div>
       </div>
     </div>
   );

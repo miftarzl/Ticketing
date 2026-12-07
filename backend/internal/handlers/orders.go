@@ -72,6 +72,105 @@ func (h *Handler) ListMyOrders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"orders": orders})
 }
 
+func (h *Handler) RequestLookupOTP(c *gin.Context) {
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "JSON tidak valid."})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	if !strings.Contains(email, "@") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Masukkan alamat email yang valid."})
+		return
+	}
+
+	otp := fmt.Sprintf("%06d", 100000+rand.Intn(900000))
+	ctx := c.Request.Context()
+	_ = h.Store.FS.SetDoc(ctx, "lookup_otps", email, map[string]any{
+		"email":     email,
+		"otpHash":   services.SHA256Hex(otp),
+		"expiresAt": time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339Nano),
+		"used":      false,
+		"createdAt": services.NowISO(),
+	})
+
+	if services.MailConfigured(h.Store.Cfg) {
+		go func() {
+			_ = services.SendPlainEmail(
+				h.Store.Cfg,
+				email,
+				"Kode OTP Cek Pesanan TMII Tiket",
+				fmt.Sprintf("Kode OTP Anda untuk melihat pesanan TMII Tiket adalah: %s\nBerlaku selama 5 menit.", otp),
+				fmt.Sprintf("<p>Kode OTP Anda untuk melihat pesanan TMII Tiket adalah:</p><h2 style=\"letter-spacing:4px\">%s</h2><p>Berlaku selama 5 menit.</p>", otp),
+			)
+		}()
+		c.JSON(http.StatusOK, gin.H{"ok": true, "message": "Kode OTP telah dikirim ke email kamu."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"ok":      true,
+		"message": "Mode simulasi email: gunakan kode OTP berikut.",
+		"devOtp":  otp,
+	})
+}
+
+func (h *Handler) VerifyLookupOTP(c *gin.Context) {
+	var body struct {
+		Email string `json:"email"`
+		OTP   string `json:"otp"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "JSON tidak valid."})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	otp := strings.TrimSpace(body.OTP)
+	if email == "" || otp == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Email dan kode OTP wajib diisi."})
+		return
+	}
+
+	ctx := c.Request.Context()
+	doc, err := h.Store.FS.GetDoc(ctx, "lookup_otps", email)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Kode OTP tidak ditemukan. Minta kode baru ya."})
+		return
+	}
+	exp, _ := time.Parse(time.RFC3339Nano, services.Str(doc.Data["expiresAt"]))
+	if services.Bool(doc.Data["used"]) || time.Now().After(exp) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Kode OTP sudah kedaluwarsa atau terpakai. Minta kode baru ya."})
+		return
+	}
+	if services.Str(doc.Data["otpHash"]) != services.SHA256Hex(otp) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Kode OTP tidak cocok."})
+		return
+	}
+
+	doc.Data["used"] = true
+	_ = h.Store.FS.SetDoc(ctx, "lookup_otps", email, doc.Data)
+
+	h.Store.ExpireStaleOrders(ctx)
+	docs, err := h.Store.FS.ListDocs(ctx, "orders")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat pesanan."})
+		return
+	}
+	orders := make([]map[string]any, 0)
+	for _, d := range docs {
+		owner := strings.ToLower(services.Str(d.Data["ownerEmail"]))
+		buyer, _ := d.Data["buyer"].(map[string]any)
+		buyerEmail := strings.ToLower(services.Str(buyer["email"]))
+		if owner == email || buyerEmail == email {
+			orders = append(orders, h.Store.DecorateOrder(ctx, d.Data))
+		}
+	}
+	services.SortOrdersDesc(orders)
+	c.JSON(http.StatusOK, gin.H{"orders": orders})
+}
+
 func (h *Handler) LookupOrders(c *gin.Context) {
 	ctx := c.Request.Context()
 	h.Store.ExpireStaleOrders(ctx)
