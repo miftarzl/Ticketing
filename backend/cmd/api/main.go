@@ -59,6 +59,9 @@ func main() {
 		api.GET("/config", h.GetConfig)
 		api.GET("/catalog", h.GetCatalog)
 		api.GET("/rentals/availability", h.GetRentalAvailability)
+		api.GET("/loyalty/rewards", h.ListLoyaltyRewards)
+		api.GET("/loyalty/redemptions", h.ListMyRedemptions)
+		api.POST("/loyalty/redeem", h.RedeemLoyaltyReward)
 
 		api.GET("/captcha", h.GetCaptcha)
 		api.POST("/register", h.Register)
@@ -111,6 +114,10 @@ func main() {
 
 			admin.GET("/stocks", h.AdminGetStocks)
 			admin.PUT("/stocks", h.AdminUpdateStocks)
+
+			admin.POST("/loyalty/rewards", h.AdminCreateReward)
+			admin.PUT("/loyalty/rewards/:id", h.AdminUpdateReward)
+			admin.DELETE("/loyalty/rewards/:id", h.AdminDeleteReward)
 		}
 	}
 

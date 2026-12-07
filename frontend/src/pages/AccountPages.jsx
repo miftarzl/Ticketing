@@ -209,21 +209,66 @@ export function ProfilePage() {
   }
   return (
     <div className="container">
-      <div className="page-head"><h1>Profil saya</h1></div>
+      <div className="page-head">
+        <h1>Profil saya</h1>
+        <p className="muted">Kelola informasi akun dan tukarkan poin loyalty kamu.</p>
+      </div>
       <div className="two-column">
-        <div className="card card-pad">
+        <div className="card card-pad" style={{ display: "grid", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                background: "var(--green-900)",
+                color: "#fff",
+                display: "grid",
+                placeItems: "center",
+                fontSize: 22,
+                fontWeight: 800,
+              }}
+            >
+              {(siteUser.name || "?").trim().charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <h2 style={{ margin: 0 }}>{siteUser.name}</h2>
+              <span className="small muted">{siteUser.email}</span>
+            </div>
+          </div>
           <dl className="ticket-details">
-            <div><dt>Nama</dt><dd>{siteUser.name}</dd></div>
+            <div><dt>Nama lengkap</dt><dd>{siteUser.name}</dd></div>
             <div><dt>Email</dt><dd>{siteUser.email}</dd></div>
-            <div><dt>WhatsApp</dt><dd>{siteUser.whatsapp}</dd></div>
+            <div><dt>Nomor WhatsApp</dt><dd>{siteUser.whatsapp}</dd></div>
           </dl>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link className="btn btn-outline" to="/orders">Lihat Pesanan Saya</Link>
+          </div>
         </div>
-        <div className="card card-pad">
-          <span className="kicker">Loyalty Member</span>
-          <h2 style={{ margin: "6px 0" }}>{points} Poin</h2>
-          <p className="small muted">
-            Dapatkan 1 poin setiap transaksi lunas Rp 10.000. Pembelian sebelumnya tanpa login dengan email yang sama otomatis tercatat ke poin akunmu.
-          </p>
+
+        <div
+          className="card card-pad"
+          style={{
+            background: "linear-gradient(135deg, var(--green-950), var(--green-700))",
+            color: "#fff",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            gap: 16,
+          }}
+        >
+          <div>
+            <span className="small" style={{ opacity: 0.85, textTransform: "uppercase", letterSpacing: 1 }}>
+              TMII Loyalty Member
+            </span>
+            <h2 style={{ margin: "8px 0", fontSize: 38, color: "#fff" }}>{points} Poin</h2>
+            <p className="small" style={{ opacity: 0.9, lineHeight: 1.6 }}>
+              Dapatkan 1 poin setiap transaksi lunas Rp 10.000. Pembelian sebelumnya tanpa login dengan email yang sama otomatis tercatat ke akunmu.
+            </p>
+          </div>
+          <Link className="btn btn-accent" to="/loyalty">
+            Tukar Poin Loyalty
+          </Link>
         </div>
       </div>
     </div>

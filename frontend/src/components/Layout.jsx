@@ -107,6 +107,9 @@ export function Layout({ children }) {
                       <Link to="/profile" onClick={() => setProfileOpen(false)}>
                         Profil saya
                       </Link>
+                      <Link to="/loyalty" onClick={() => setProfileOpen(false)}>
+                        Tukar Poin Loyalty
+                      </Link>
                       <Link to="/orders" onClick={() => setProfileOpen(false)}>
                         Pesanan saya
                       </Link>

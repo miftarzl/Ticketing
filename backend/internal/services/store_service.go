@@ -239,6 +239,18 @@ func (s *Store) InitAndSeed(ctx context.Context) error {
 		log.Println("3 pesanan contoh dibuat di Firestore.")
 	}
 
+	// 5. Default loyalty rewards (if empty)
+	if existingRewards, err := s.FS.ListDocs(ctx, "loyalty_rewards"); err == nil && len(existingRewards) == 0 {
+		defaults := []map[string]any{
+			{"id": "rew-drink", "title": "Voucher Minuman Dingin", "description": "Tukarkan di booth minuman resmi kawasan TMII.", "pointsCost": 5, "active": true, "createdAt": NowISO()},
+			{"id": "rew-bike", "title": "Diskon 50% Sewa Sepeda", "description": "Berlaku untuk 1 jam sewa Sepeda Kayuh atau Sepeda Listrik.", "pointsCost": 10, "active": true, "createdAt": NowISO()},
+			{"id": "rew-gate", "title": "1x Tiket Masuk Gerbang Gratis", "description": "Gratis 1 tiket masuk gerbang TMII untuk kunjungan berikutnya.", "pointsCost": 25, "active": true, "createdAt": NowISO()},
+		}
+		for _, rw := range defaults {
+			_ = s.FS.SetDoc(ctx, "loyalty_rewards", Str(rw["id"]), rw)
+		}
+	}
+
 	return nil
 }
 
@@ -343,6 +355,16 @@ func (s *Store) ComputeLoyaltyPoints(ctx context.Context, email string) int {
 			pts = 1
 		}
 		points += pts
+	}
+	if reds, err := s.FS.ListDocs(ctx, "loyalty_redemptions"); err == nil {
+		for _, r := range reds {
+			if strings.EqualFold(Str(r.Data["email"]), clean) {
+				points -= Int(r.Data["pointsCost"])
+			}
+		}
+	}
+	if points < 0 {
+		return 0
 	}
 	return points
 }

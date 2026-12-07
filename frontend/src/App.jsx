@@ -10,6 +10,7 @@ import { BookingPage } from "./pages/BookingPage";
 import { LookupPage } from "./pages/LookupPage";
 import { SuccessPage } from "./pages/SuccessPage";
 import { TicketPage } from "./pages/TicketPage";
+import { LoyaltyPage } from "./pages/LoyaltyPage";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { AdminPage } from "./pages/AdminPage";
 import { ScanPage } from "./pages/ScanPage";
@@ -51,6 +52,7 @@ export default function App() {
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/loyalty" element={<LoyaltyPage />} />
                   <Route path="/orders" element={<OrdersPage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />

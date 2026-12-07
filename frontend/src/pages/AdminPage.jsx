@@ -19,6 +19,7 @@ export function AdminPage({ defaultTab = "overview" }) {
   const [scanLogs, setScanLogs] = useState([]);
   const [stockItems, setStockItems] = useState([]);
   const [savingStocks, setSavingStocks] = useState(false);
+  const [rewards, setRewards] = useState([]);
 
   const [userQuery, setUserQuery] = useState("");
   const [orderQuery, setOrderQuery] = useState("");
@@ -61,6 +62,9 @@ export function AdminPage({ defaultTab = "overview" }) {
             setPermCatalog(r.catalog || []);
           }),
         );
+      }
+      if (hasPermission("roles.manage", "admin")) {
+        tasks.push(apiRequest("/api/loyalty/rewards?all=1", { area: "admin" }).then((r) => setRewards(r.rewards || [])));
       }
       if (hasPermission("logs", "admin")) {
         tasks.push(apiRequest("/api/admin/scan-logs", { area: "admin" }).then((r) => setScanLogs(r.logs || [])));
@@ -147,9 +151,14 @@ export function AdminPage({ defaultTab = "overview" }) {
             </button>
           )}
           {hasPermission("roles.manage", "admin") && (
-            <button className={`btn ${tab === "roles" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("roles")}>
-              Peran & Izin
-            </button>
+            <>
+              <button className={`btn ${tab === "roles" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("roles")}>
+                Peran & Izin
+              </button>
+              <button className={`btn ${tab === "loyalty" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("loyalty")}>
+                Hadiah Loyalty
+              </button>
+            </>
           )}
           {hasPermission("logs", "admin") && (
             <button className={`btn ${tab === "logs" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("logs")}>
@@ -187,6 +196,7 @@ export function AdminPage({ defaultTab = "overview" }) {
             {tab === "stocks" && "Kelola Stok Sewa & Permainan"}
             {tab === "users" && "Kelola Pengguna"}
             {tab === "roles" && "Kelola Peran"}
+            {tab === "loyalty" && "Kelola Hadiah Loyalty"}
             {tab === "logs" && "Log Pemindaian"}
           </h1>
           <span className="status-tag status-paid">Firestore Terhubung</span>
@@ -521,6 +531,53 @@ export function AdminPage({ defaultTab = "overview" }) {
               </div>
             )}
 
+            {tab === "loyalty" && (
+              <div className="card card-pad">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                  <p className="muted" style={{ margin: 0 }}>Atur daftar hadiah penukaran poin loyalty untuk pengguna.</p>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => setModal({ type: "createReward", data: { title: "", description: "", pointsCost: 10, active: true } })}
+                  >
+                    + Tambah Hadiah
+                  </button>
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead><tr><th>Hadiah</th><th>Deskripsi</th><th>Poin</th><th>Status</th><th>Aksi</th></tr></thead>
+                    <tbody>
+                      {rewards.map((rw) => (
+                        <tr key={rw.id}>
+                          <td><strong>{rw.title}</strong></td>
+                          <td>{rw.description}</td>
+                          <td>{rw.pointsCost} poin</td>
+                          <td>{rw.active ? "Aktif" : "Nonaktif"}</td>
+                          <td style={{ display: "flex", gap: 6 }}>
+                            <button className="btn btn-outline" onClick={() => setModal({ type: "editReward", data: { ...rw } })}>Ubah</button>
+                            <button
+                              className="btn btn-ghost"
+                              onClick={async () => {
+                                if (!window.confirm(`Hapus hadiah ${rw.title}?`)) return;
+                                try {
+                                  await apiRequest(`/api/admin/loyalty/rewards/${rw.id}`, { method: "DELETE", area: "admin" });
+                                  toast("Hadiah dihapus.");
+                                  loadAll();
+                                } catch (e) {
+                                  toast(e.message, "error");
+                                }
+                              }}
+                            >
+                              Hapus
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {tab === "logs" && (
               <div className="card card-pad">
                 <div className="table-wrap">
@@ -611,6 +668,20 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
           area: "admin",
         });
         toast("Peran diperbarui.");
+      } else if (modal.type === "createReward") {
+        await apiRequest("/api/admin/loyalty/rewards", {
+          method: "POST",
+          body: { title: form.title, description: form.description, pointsCost: Number(form.pointsCost) || 0, active: Boolean(form.active) },
+          area: "admin",
+        });
+        toast("Hadiah loyalty ditambahkan.");
+      } else if (modal.type === "editReward") {
+        await apiRequest(`/api/admin/loyalty/rewards/${form.id}`, {
+          method: "PUT",
+          body: { title: form.title, description: form.description, pointsCost: Number(form.pointsCost) || 0, active: Boolean(form.active) },
+          area: "admin",
+        });
+        toast("Hadiah loyalty diperbarui.");
       }
       onSaved();
     } catch (err) {
@@ -695,6 +766,18 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
                   ))}
                 </div>
               </div>
+            </>
+          )}
+          {(modal.type === "createReward" || modal.type === "editReward") && (
+            <>
+              <h2>{modal.type === "createReward" ? "Tambah Hadiah Loyalty" : "Ubah Hadiah Loyalty"}</h2>
+              <div className="field"><label>Nama hadiah</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+              <div className="field"><label>Deskripsi</label><input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+              <div className="field"><label>Butuh poin</label><input type="number" min="1" value={form.pointsCost} onChange={(e) => setForm({ ...form, pointsCost: Number(e.target.value) })} required /></div>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+                <input type="checkbox" checked={Boolean(form.active)} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+                <span>Aktif (tampil ke pengguna)</span>
+              </label>
             </>
           )}
           <div className="dialog-actions">
