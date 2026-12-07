@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { CaptchaField } from "../components/CaptchaField";
 import { OrderCard } from "../components/OrderCard";
 import { useApp } from "../context/AppContext";
 import { apiRequest, sha256, validateEmail, validateWhatsApp } from "../lib/api";
@@ -11,6 +12,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [captcha, setCaptcha] = useState({ captchaId: "", question: "" });
   const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [loading, setLoading] = useState(false);
 
   const loadCaptcha = () => {
@@ -30,7 +32,7 @@ export function LoginPage() {
     e.preventDefault();
     if (!validateEmail(email)) return toast("Periksa lagi alamat emailnya.", "error");
     if (!password) return toast("Kata sandi belum diisi.", "error");
-    if (!captchaAnswer.trim()) return toast("Jawab kode captcha dulu.", "error");
+    if (!captchaAnswer.trim() && !turnstileToken) return toast("Selesaikan verifikasi keamanan dulu.", "error");
     setLoading(true);
     try {
       const res = await apiRequest("/api/login", {
@@ -40,6 +42,7 @@ export function LoginPage() {
           passwordHash: await sha256(password),
           captchaId: captcha.captchaId,
           captchaAnswer: captchaAnswer.trim(),
+          turnstileToken,
         },
       });
       setSession("site", { token: res.token, user: res.user });
@@ -67,23 +70,13 @@ export function LoginPage() {
             <label htmlFor="login-pass">Kata sandi</label>
             <input id="login-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
-          <div className="field">
-            <label htmlFor="login-captcha">Verifikasi Captcha: <strong>{captcha.question || "..."}</strong></label>
-            <div style={{ display: "flex", gap: 8 }}>
-              <input
-                id="login-captcha"
-                type="text"
-                inputMode="numeric"
-                placeholder="Jawaban"
-                value={captchaAnswer}
-                onChange={(e) => setCaptchaAnswer(e.target.value)}
-                required
-              />
-              <button className="btn btn-outline" type="button" onClick={loadCaptcha} title="Ganti soal captcha">
-                &#8635;
-              </button>
-            </div>
-          </div>
+          <CaptchaField
+            captcha={captcha}
+            captchaAnswer={captchaAnswer}
+            onAnswerChange={setCaptchaAnswer}
+            onRefresh={loadCaptcha}
+            onTurnstileToken={setTurnstileToken}
+          />
           <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
             {loading ? "Masuk..." : "Masuk"}
           </button>

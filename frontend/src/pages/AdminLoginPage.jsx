@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { CaptchaField } from "../components/CaptchaField";
 import { useApp } from "../context/AppContext";
 import { apiRequest, sha256, validateEmail } from "../lib/api";
 
@@ -19,6 +20,7 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [captcha, setCaptcha] = useState({ captchaId: "", question: "" });
   const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [loading, setLoading] = useState(false);
 
   const loadCaptcha = () => {
@@ -60,6 +62,7 @@ export function AdminLoginPage() {
           passwordHash,
           captchaId: captcha.captchaId,
           captchaAnswer: captchaAnswer.trim(),
+          turnstileToken,
         },
         area: "admin",
       });
@@ -116,23 +119,13 @@ export function AdminLoginPage() {
               required
             />
           </div>
-          <div className="field">
-            <label htmlFor="admin-captcha">Captcha: <strong>{captcha.question || "..."}</strong></label>
-            <div style={{ display: "flex", gap: 8 }}>
-              <input
-                id="admin-captcha"
-                type="text"
-                inputMode="numeric"
-                placeholder="Jawaban"
-                value={captchaAnswer}
-                onChange={(e) => setCaptchaAnswer(e.target.value)}
-                required
-              />
-              <button className="btn btn-outline" type="button" onClick={loadCaptcha} title="Ganti soal captcha">
-                &#8635;
-              </button>
-            </div>
-          </div>
+          <CaptchaField
+            captcha={captcha}
+            captchaAnswer={captchaAnswer}
+            onAnswerChange={setCaptchaAnswer}
+            onRefresh={loadCaptcha}
+            onTurnstileToken={setTurnstileToken}
+          />
           <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
             {loading ? "Memeriksa..." : "Masuk"}
           </button>
