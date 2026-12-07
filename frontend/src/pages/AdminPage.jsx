@@ -696,7 +696,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
       style={{ position: "fixed", inset: 0, background: "rgb(14 58 38 / 0.45)", display: "grid", placeItems: "center", zIndex: 100, padding: 20 }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="dialog" style={{ position: "static", margin: 0, width: "min(500px, 100%)" }}>
+      <div className="dialog" style={{ position: "static", margin: 0, width: "min(500px, 100%)", background: "var(--white)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-lg)" }}>
         <form className="dialog-inner" onSubmit={submit}>
           {(modal.type === "createUser" || modal.type === "editUser") && (
             <>

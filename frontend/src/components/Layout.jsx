@@ -198,7 +198,7 @@ export function Layout({ children }) {
             if (e.target === e.currentTarget) setPaymentModalOrder(null);
           }}
         >
-          <div className="dialog" open style={{ position: "static", margin: 0 }}>
+          <div className="dialog" open style={{ position: "static", margin: 0, background: "var(--white)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-lg)" }}>
             <div className="dialog-inner">
               <h2>Selesaikan pembayaran</h2>
               <p className="muted">
