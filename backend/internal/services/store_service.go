@@ -357,17 +357,26 @@ func (s *Store) ComputeLoyaltyPoints(ctx context.Context, email string) int {
 			continue
 		}
 		total := Int(d.Data["serviceFee"])
+		itemPts := 0
 		if rawItems, ok := d.Data["items"].([]any); ok {
 			for _, ri := range rawItems {
 				m, _ := ri.(map[string]any)
-				if t, ok := catalog.TicketByID(Str(m["id"])); ok {
-					total += t.Price * Int(m["qty"])
+				id := Str(m["id"])
+				qty := Int(m["qty"])
+				if t, ok := s.TicketByID(ctx, id); ok {
+					total += t.Price * qty
+					if t.LoyaltyPoints > 0 {
+						itemPts += t.LoyaltyPoints * qty
+					}
 				}
 			}
 		}
-		pts := total / 10000
-		if pts < 1 && total > 0 {
-			pts = 1
+		pts := itemPts
+		if pts == 0 {
+			pts = total / 10000
+			if pts < 1 && total > 0 {
+				pts = 1
+			}
 		}
 		points += pts
 	}
@@ -624,4 +633,54 @@ func SortOrdersDesc(orders []map[string]any) {
 	sort.Slice(orders, func(i, j int) bool {
 		return Str(orders[i]["createdAt"]) > Str(orders[j]["createdAt"])
 	})
+}
+
+func (s *Store) GetEffectiveTickets(ctx context.Context) []catalog.Ticket {
+	out := make([]catalog.Ticket, len(catalog.Tickets))
+	copy(out, catalog.Tickets)
+	for i := range out {
+		if out[i].LoyaltyPoints == 0 {
+			p := out[i].Price / 10000
+			if p < 1 {
+				p = 1
+			}
+			out[i].LoyaltyPoints = p
+		}
+	}
+	if s.FS == nil {
+		return out
+	}
+	doc, err := s.FS.GetDoc(ctx, "settings", "catalog_overrides")
+	if err != nil || doc == nil {
+		return out
+	}
+	items, _ := doc.Data["items"].(map[string]any)
+	for i := range out {
+		if ov, ok := items[out[i].ID].(map[string]any); ok {
+			if n := Str(ov["name"]); n != "" {
+				out[i].Name = n
+			}
+			if desc := Str(ov["description"]); desc != "" {
+				out[i].Description = desc
+			}
+			if p := Int(ov["price"]); p > 0 {
+				out[i].Price = p
+			}
+			if lp, hasLP := ov["loyaltyPoints"]; hasLP {
+				if n := Int(lp); n >= 0 {
+					out[i].LoyaltyPoints = n
+				}
+			}
+		}
+	}
+	return out
+}
+
+func (s *Store) TicketByID(ctx context.Context, id string) (catalog.Ticket, bool) {
+	for _, t := range s.GetEffectiveTickets(ctx) {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return catalog.Ticket{}, false
 }

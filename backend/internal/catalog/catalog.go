@@ -20,6 +20,7 @@ type Ticket struct {
 	PerPerson        bool   `json:"perPerson,omitempty"`
 	RequiresSlot     bool   `json:"requiresSlot,omitempty"`
 	DefaultStock     int    `json:"defaultStock,omitempty"`
+	LoyaltyPoints    int    `json:"loyaltyPoints,omitempty"`
 	CapacityAdults   int    `json:"capacityAdults,omitempty"`
 	CapacityChildren int    `json:"capacityChildren,omitempty"`
 	Category         string `json:"category"`

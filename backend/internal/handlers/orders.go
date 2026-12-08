@@ -39,7 +39,7 @@ func (h *Handler) GetConfig(c *gin.Context) {
 
 func (h *Handler) GetCatalog(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
-		"tickets":          catalog.Tickets,
+		"tickets":          h.Store.GetEffectiveTickets(c.Request.Context()),
 		"wahana":           catalog.WahanaList,
 		"paymentMethods":   catalog.PaymentMethods,
 		"timeSlots":        catalog.TimeSlots,

@@ -21,6 +21,7 @@ export function AdminPage({ defaultTab = "overview" }) {
   const [stockSlots, setStockSlots] = useState([]);
   const [savingStocks, setSavingStocks] = useState(false);
   const [rewards, setRewards] = useState([]);
+  const [attractions, setAttractions] = useState([]);
   const [visitorsReport, setVisitorsReport] = useState(null);
   const [userGroup, setUserGroup] = useState("staff"); // staff | visitors
 
@@ -48,6 +49,7 @@ export function AdminPage({ defaultTab = "overview" }) {
         tasks.push(apiRequest("/api/admin/stats", { area: "admin" }).then((r) => setStats(r.stats)));
         tasks.push(apiRequest("/api/admin/overview", { area: "admin" }).then((r) => setOverview(r.overview)));
         tasks.push(apiRequest("/api/admin/visitors", { area: "admin" }).then((r) => setVisitorsReport(r)));
+        tasks.push(apiRequest("/api/admin/attractions", { area: "admin" }).then((r) => setAttractions(r.items || [])));
         tasks.push(
           apiRequest("/api/admin/stocks", { area: "admin" }).then((r) => {
             setStockItems(r.items || []);
@@ -152,9 +154,14 @@ export function AdminPage({ defaultTab = "overview" }) {
             </button>
           )}
           {hasPermission("orders.update", "admin") && (
-            <button className={`btn ${tab === "stocks" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("stocks")}>
-              Rental Stock
-            </button>
+            <>
+              <button className={`btn ${tab === "stocks" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("stocks")}>
+                Rental Stock
+              </button>
+              <button className={`btn ${tab === "attractions" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("attractions")}>
+                Attractions &amp; Points
+              </button>
+            </>
           )}
           {hasPermission("users.read", "admin") && (
             <button className={`btn ${tab === "users" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("users")}>
@@ -205,6 +212,7 @@ export function AdminPage({ defaultTab = "overview" }) {
             {tab === "overview" && "Operational Overview"}
             {tab === "orders" && "Manage Orders"}
             {tab === "stocks" && "Manage Rental Stock"}
+            {tab === "attractions" && "Manage Attractions & Loyalty Points"}
             {tab === "users" && "Manage Users"}
             {tab === "roles" && "Roles & Permissions"}
             {tab === "loyalty" && "Manage Loyalty Rewards"}
@@ -220,15 +228,16 @@ export function AdminPage({ defaultTab = "overview" }) {
             {tab === "overview" && (
               <div style={{ display: "grid", gap: 20 }}>
                 {stats && (
-                  <div className="stat-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
-                    <article className="card stat-card"><span>Pengguna terdaftar</span><strong>{stats.users}</strong></article>
-                    <article className="card stat-card"><span>Total pesanan</span><strong>{stats.orders}</strong></article>
-                    <article className="card stat-card"><span>Sudah dibayar</span><strong>{stats.paid}</strong></article>
-                    <article className="card stat-card"><span>Belum dibayar</span><strong>{stats.unpaid}</strong></article>
+                  <div className="stat-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 16 }}>
+                    <article className="card stat-card"><span>Registered Visitors</span><strong>{stats.visitors ?? stats.users}</strong></article>
+                    <article className="card stat-card"><span>Total Staff</span><strong>{stats.staff ?? 0}</strong></article>
+                    <article className="card stat-card"><span>Total Orders</span><strong>{stats.orders}</strong></article>
+                    <article className="card stat-card"><span>Paid Orders</span><strong>{stats.paid}</strong></article>
+                    <article className="card stat-card"><span>Unpaid Orders</span><strong>{stats.unpaid}</strong></article>
                     {overview && (
                       <>
-                        <article className="card stat-card"><span>Tiket terjual</span><strong>{overview.ticketsSold}</strong></article>
-                        <article className="card stat-card"><span>Pengunjung check-in</span><strong>{overview.checkins}</strong></article>
+                        <article className="card stat-card"><span>Tickets Sold</span><strong>{overview.ticketsSold}</strong></article>
+                        <article className="card stat-card"><span>Total Check-ins</span><strong>{overview.checkins}</strong></article>
                       </>
                     )}
                   </div>
@@ -560,6 +569,36 @@ export function AdminPage({ defaultTab = "overview" }) {
               </div>
             )}
 
+            {tab === "attractions" && (
+              <div className="card card-pad">
+                <p className="muted" style={{ marginBottom: 16 }}>
+                  Manage attraction ticket names, prices, and loyalty points earned per ticket purchased.
+                </p>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr><th>Attraction / Ticket</th><th>Category</th><th>Price</th><th>Loyalty Points</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                      {attractions.map((at) => (
+                        <tr key={at.id}>
+                          <td><strong>{at.name}</strong><br /><span className="small muted">{at.id}</span></td>
+                          <td>{at.category}</td>
+                          <td>{formatIDR(at.price)}</td>
+                          <td><span className="status-tag status-paid">+{at.loyaltyPoints || 0} pts</span></td>
+                          <td>
+                            <button className="btn btn-outline" onClick={() => setModal({ type: "editAttraction", data: { ...at } })}>
+                              Edit
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {tab === "users" && (
               <div className="card card-pad">
                 <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>
@@ -865,6 +904,18 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
           area: "admin",
         });
         toast("Hadiah loyalty diperbarui.");
+      } else if (modal.type === "editAttraction") {
+        await apiRequest(`/api/admin/attractions/${form.id}`, {
+          method: "PUT",
+          body: {
+            name: form.name,
+            description: form.description,
+            price: Number(form.price) || 0,
+            loyaltyPoints: Number(form.loyaltyPoints) || 0,
+          },
+          area: "admin",
+        });
+        toast("Attraction updated.");
       }
       onSaved();
     } catch (err) {
@@ -1006,6 +1057,15 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
                 <input type="checkbox" checked={Boolean(form.active)} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
                 <span>Aktif (tampil ke pengguna)</span>
               </label>
+            </>
+          )}
+          {modal.type === "editAttraction" && (
+            <>
+              <h2>Edit Attraction: {form.name}</h2>
+              <div className="field"><label>Name</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+              <div className="field"><label>Description</label><input value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+              <div className="field"><label>Price (IDR)</label><input type="number" min="1000" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></div>
+              <div className="field"><label>Loyalty Points Earned per Ticket</label><input type="number" min="0" value={form.loyaltyPoints ?? 0} onChange={(e) => setForm({ ...form, loyaltyPoints: Number(e.target.value) })} required /></div>
             </>
           )}
           {modal.type === "visitorOrders" && (
