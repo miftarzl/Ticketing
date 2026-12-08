@@ -127,9 +127,6 @@ func (s *Store) InitAndSeed(ctx context.Context) error {
 			{"name": "admin", "label": "Admin", "permissions": []string{"dashboard", "users.read", "users.create", "users.update", "orders.read", "orders.update", "logs"}, "isSystem": true},
 			{"name": "scanner", "label": "Scanner", "permissions": []string{"scan"}, "isSystem": true},
 			{"name": "user", "label": "Pengguna", "permissions": []string{}, "isSystem": true},
-			{"name": "manajer", "label": "Manajer", "permissions": []string{"dashboard", "users.read", "orders.read", "logs", "revenue"}, "isSystem": false},
-			{"name": "cs-loket", "label": "Customer Service", "permissions": []string{"dashboard", "users.read", "users.update", "orders.read", "orders.update", "logs"}, "isSystem": false},
-			{"name": "scanner-cadangan", "label": "Scanner Cadangan", "permissions": []string{"scan"}, "isSystem": false},
 		}
 		for _, sr := range seedRoles {
 			name := Str(sr["name"])
@@ -728,6 +725,9 @@ func applyTicketOverride(t *catalog.Ticket, ov map[string]any) {
 		if t.Image == "" {
 			t.Image = imgs[0]
 		}
+	}
+	if incs := StringSlice(ov["includedItems"]); len(incs) > 0 {
+		t.IncludedItems = incs
 	}
 	if cat := Str(ov["category"]); cat != "" {
 		t.Category = cat

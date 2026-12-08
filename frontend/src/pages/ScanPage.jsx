@@ -52,6 +52,7 @@ export function ScanPage() {
 
   const qrInstanceRef = useRef(null);
   const busyScanRef = useRef(false);
+  const lastScannedRef = useRef({ text: "", at: 0 });
   const syncingRef = useRef(false);
   const syncPendingScansRef = useRef(() => {});
 
@@ -304,6 +305,7 @@ export function ScanPage() {
         area: "admin",
       });
       setScanResult(res);
+      playScanSound(res.ok);
       if (res.ok) toast("Tiket sah. Pengunjung boleh masuk.");
       else toast(res.message || "Tiket ditolak.", "error");
       loadZoneSummary();
@@ -323,15 +325,19 @@ export function ScanPage() {
       qrInstanceRef.current = scanner;
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
+        { fps: 15 },
         async (decodedText) => {
           if (busyScanRef.current) return;
+          const now = Date.now();
+          if (lastScannedRef.current.text === decodedText && now - lastScannedRef.current.at < 1500) return;
+          lastScannedRef.current = { text: decodedText, at: now };
           busyScanRef.current = true;
-          setManualInput(decodedText);
-          await runValidation(decodedText);
-          setTimeout(() => {
+          try {
+            setManualInput(decodedText);
+            await runValidation(decodedText);
+          } finally {
             busyScanRef.current = false;
-          }, 2200);
+          }
         },
         () => {},
       );
@@ -634,4 +640,33 @@ export function ScanPage() {
       )}
     </div>
   );
+}
+
+function playScanSound(ok) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const playTone = (freq, start, dur) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = ok ? "sine" : "sawtooth";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + start);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + start);
+      osc.stop(ctx.currentTime + start + dur);
+    };
+    if (ok) {
+      playTone(880, 0, 0.12);
+      playTone(1174, 0.12, 0.18);
+    } else {
+      playTone(260, 0, 0.16);
+      playTone(190, 0.18, 0.24);
+    }
+  } catch {
+    // ignore audio errors
+  }
 }

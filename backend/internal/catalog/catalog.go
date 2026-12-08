@@ -27,6 +27,7 @@ type Ticket struct {
 	Layout           string `json:"layout"`
 	Image            string   `json:"image"`
 	Images           []string `json:"images,omitempty"`
+	IncludedItems    []string `json:"includedItems,omitempty"`
 	ImageAlt         string   `json:"imageAlt"`
 	Width            int    `json:"width"`
 	Height           int    `json:"height"`

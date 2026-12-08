@@ -109,15 +109,6 @@ export async function downloadTicketPDF(order, tickets = []) {
   doc.setFont("helvetica", "normal");
   doc.text(`Kode pesanan ${order.code}`, X + 8, Y + 27);
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  const statusText = "Sudah dibayar";
-  const statusW = doc.getTextWidth(statusText) + 10;
-  doc.setFillColor(...WHITE);
-  doc.roundedRect(X + W - statusW - 8, Y + 10, statusW, 9, 4.5, 4.5, "F");
-  doc.setTextColor(...GREEN_900);
-  doc.text(statusText, X + W - statusW - 3, Y + 16.2);
-
   const title = (order.items || [])
     .map((item) => `${item.qty} x ${byId.get(item.id)?.name || item.id}`)
     .join(" dan ");

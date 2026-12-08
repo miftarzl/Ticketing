@@ -32,16 +32,18 @@ export function TicketPage() {
     loadOrder();
   }, [code]);
 
+  const ticketCode = order?.ticket?.scanCode || order?.ticket?.id || order?.code || "";
+
   useEffect(() => {
     if (!order || order.status !== "paid") return undefined;
     let active = true;
-    qrImageDataURL(order.qrPayload || order.code).then((dataUrl) => {
+    qrImageDataURL(ticketCode).then((dataUrl) => {
       if (active && dataUrl) setQrSrc(dataUrl);
     });
     return () => {
       active = false;
     };
-  }, [order]);
+  }, [order, ticketCode]);
 
   if (error) {
     return (
@@ -143,7 +145,7 @@ export function TicketPage() {
               <div><dt>Nomor WhatsApp</dt><dd>{order.buyer?.whatsapp}</dd></div>
               <div><dt>Email</dt><dd>{order.buyer?.email}</dd></div>
               <div><dt>Status email</dt><dd>{order.emailStatus}</dd></div>
-              <div><dt>ID Tiket</dt><dd>{order.ticket?.id || "-"}</dd></div>
+              <div><dt>Kode Tiket</dt><dd>{order.ticket?.scanCode || order.ticket?.id || order.code}</dd></div>
               <div><dt>Total bayar</dt><dd>{formatIDR(getOrderTotal(order))}</dd></div>
             </dl>
           </div>

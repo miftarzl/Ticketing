@@ -917,13 +917,13 @@ func (h *Handler) AdminDeleteRole(c *gin.Context) {
 	}
 	name := c.Param("name")
 	ctx := c.Request.Context()
-	target, exists := h.Store.GetRolesSnapshot(ctx)[name]
+	_, exists := h.Store.GetRolesSnapshot(ctx)[name]
 	if !exists {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Peran tidak ditemukan."})
 		return
 	}
-	if services.Bool(target["isSystem"]) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Peran bawaan tidak bisa dihapus."})
+	if name == "superadmin" || name == "user" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Peran superadmin/user tidak bisa dihapus."})
 		return
 	}
 	users, _ := h.Store.FS.ListDocs(ctx, "users")
@@ -961,6 +961,7 @@ func (h *Handler) AdminCreateAttraction(c *gin.Context) {
 		Unit          string   `json:"unit"`
 		Image         string   `json:"image"`
 		Images        []string `json:"images"`
+		IncludedItems []string `json:"includedItems"`
 		LoyaltyPoints int      `json:"loyaltyPoints"`
 		RequiresSlot  bool   `json:"requiresSlot"`
 		DefaultStock  int    `json:"defaultStock"`
@@ -1000,6 +1001,7 @@ func (h *Handler) AdminCreateAttraction(c *gin.Context) {
 	custom[id] = map[string]any{
 		"name":          name,
 		"description":   strings.TrimSpace(body.Description),
+		"includedItems": body.IncludedItems,
 		"price":         body.Price,
 		"category":      cat,
 		"unit":          strings.TrimSpace(body.Unit),
@@ -1036,6 +1038,7 @@ func (h *Handler) AdminUpdateAttraction(c *gin.Context) {
 		Price         *int     `json:"price"`
 		Image         *string  `json:"image"`
 		Images        []string `json:"images"`
+		IncludedItems []string `json:"includedItems"`
 		Category      *string  `json:"category"`
 		Unit          *string `json:"unit"`
 		LoyaltyPoints *int    `json:"loyaltyPoints"`
@@ -1080,6 +1083,9 @@ func (h *Handler) AdminUpdateAttraction(c *gin.Context) {
 		if len(body.Images) > 0 && (body.Image == nil || strings.TrimSpace(*body.Image) == "") {
 			ov["image"] = body.Images[0]
 		}
+	}
+	if body.IncludedItems != nil {
+		ov["includedItems"] = body.IncludedItems
 	}
 	if body.Category != nil && strings.TrimSpace(*body.Category) != "" {
 		ov["category"] = strings.TrimSpace(*body.Category)

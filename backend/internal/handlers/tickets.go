@@ -184,11 +184,6 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 	if err == nil && orderDoc != nil {
 		orderData = orderDoc.Data
 	}
-	checks = append(checks, checkItem{
-		Key:   "paid",
-		Label: "Pembayaran sudah lunas",
-		Ok:    orderData != nil && services.Str(orderData["status"]) == "paid",
-	})
 
 	// Check entitlement: order must include the requested zone (or paket-keluarga for park/rides)
 	entitled := false
@@ -201,7 +196,24 @@ func (h *Handler) ValidateTicket(c *gin.Context) {
 					entitled = true
 					break
 				}
-				if id == "paket-keluarga" && (zone == "tiket-masuk" || zone == "anjungan" || zone == "museum-indonesia" || zone == "kereta-gantung" || zone == "teater-keong-mas") {
+				var included []string
+				for _, tk := range h.Store.GetEffectiveTickets(ctx) {
+					if tk.ID == id {
+						included = tk.IncludedItems
+						break
+					}
+				}
+				if len(included) > 0 {
+					for _, inc := range included {
+						if inc == zone {
+							entitled = true
+							break
+						}
+					}
+					if entitled {
+						break
+					}
+				} else if id == "paket-keluarga" && (zone == "tiket-masuk" || zone == "anjungan" || zone == "museum-indonesia" || zone == "kereta-gantung" || zone == "teater-keong-mas") {
 					entitled = true
 					break
 				}

@@ -736,7 +736,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                     + Tambah peran
                   </button>
                 </div>
-                {roles.map((r) => (
+                {roles.filter((r) => r.name !== "user").map((r) => (
                   <section key={r.name} className="card card-pad">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                       <div>
@@ -747,7 +747,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                         {r.name !== "superadmin" && (
                           <button className="btn btn-outline" onClick={() => setModal({ type: "editRole", data: { ...r } })}>Ubah izin</button>
                         )}
-                        {!r.isSystem && (
+                        {r.name !== "superadmin" && (
                           <button
                             className="btn btn-ghost"
                             onClick={async () => {
@@ -856,13 +856,14 @@ export function AdminPage({ defaultTab = "overview" }) {
           toast={toast}
           ticketById={ticketById}
           getOrderTotal={getOrderTotal}
+          catalogTickets={catalog.tickets || []}
         />
       )}
     </div>
   );
 }
 
-function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticketById, getOrderTotal }) {
+function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticketById, getOrderTotal, catalogTickets = [] }) {
   const [form, setForm] = useState(modal.data);
   const [saving, setSaving] = useState(false);
 
@@ -935,6 +936,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticket
             unit: form.unit,
             image: form.image,
             images: form.images || (form.image ? [form.image] : []),
+            includedItems: form.category === "paket" ? (form.includedItems || []) : [],
             loyaltyPoints: Number(form.loyaltyPoints) || 0,
             requiresSlot: Boolean(form.requiresSlot),
             defaultStock: Number(form.defaultStock) || 25,
@@ -951,6 +953,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticket
             price: Number(form.price) || 0,
             image: form.image,
             images: form.images || (form.image ? [form.image] : []),
+            includedItems: form.category === "paket" ? (form.includedItems || []) : [],
             category: form.category,
             unit: form.unit,
             loyaltyPoints: Number(form.loyaltyPoints) || 0,
@@ -972,7 +975,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticket
       style={{ position: "fixed", inset: 0, background: "rgb(14 58 38 / 0.45)", display: "grid", placeItems: "center", zIndex: 100, padding: 20 }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="dialog" style={{ position: "static", margin: 0, width: modal.type === "viewOrder" ? "min(860px, 100%)" : "min(500px, 100%)", background: "var(--white)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-lg)" }}>
+      <div className="dialog" style={{ position: "static", margin: 0, width: modal.type === "viewOrder" ? "min(860px, 100%)" : "min(500px, 100%)", maxHeight: "90vh", overflowY: "auto", background: "var(--white)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-lg)" }}>
         <form className="dialog-inner" onSubmit={submit}>
           {(modal.type === "createUser" || modal.type === "editUser") && (
             <>
@@ -983,7 +986,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticket
               <div className="field">
                 <label>Role</label>
                 <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                  {roles.map((r) => <option key={r.name} value={r.name}>{r.label}</option>)}
+                  {roles.filter((r) => r.name !== "user").map((r) => <option key={r.name} value={r.name}>{r.label}</option>)}
                 </select>
               </div>
               <div className="field">
@@ -1097,8 +1100,49 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticket
                   <option value="wahana">Wahana / Attraction</option>
                   <option value="sewa">Rental / Play (Sewa)</option>
                   <option value="budaya">Culture / Museum</option>
+                  <option value="paket">Paket Wahana</option>
+                  <option value="wajib">Tiket Masuk</option>
                 </select>
               </div>
+              {form.category === "paket" && (() => {
+                const selectable = catalogTickets.filter((t) => t.category !== "paket");
+                const allSelected = selectable.length > 0 && selectable.every((t) => (form.includedItems || []).includes(t.id));
+                return (
+                <div className="field">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                    <label style={{ margin: 0 }}>Wahana / Tiket yang Termasuk dalam Paket ({(form.includedItems || []).length} dipilih)</label>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={() => setForm({ ...form, includedItems: allSelected ? [] : selectable.map((t) => t.id) })}
+                    >
+                      {allSelected ? "Batal Semua" : "Pilih Semua"}
+                    </button>
+                  </div>
+                  <div style={{ maxHeight: 160, overflowY: "auto", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: 10, display: "grid", gap: 6 }}>
+                    {selectable.map((t) => {
+                      const checked = (form.includedItems || []).includes(t.id);
+                      return (
+                        <label key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, margin: 0, padding: "6px 8px", borderRadius: 6, background: checked ? "var(--green-100)" : "transparent", cursor: "pointer", fontWeight: 500, fontSize: 14 }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            style={{ width: 16, height: 16, minWidth: 16, margin: 0, flexShrink: 0, accentColor: "var(--green-700)" }}
+                            onChange={(e) => {
+                              const cur = form.includedItems || [];
+                              const next = e.target.checked ? [...cur, t.id] : cur.filter((x) => x !== t.id);
+                              setForm({ ...form, includedItems: next });
+                            }}
+                          />
+                          <span>{t.name} <span className="small muted">({t.category === "wajib" ? "tiket masuk" : t.category})</span></span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                );
+              })()}
               <div className="field"><label>Price (IDR)</label><input type="number" min="1000" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></div>
               <div className="field"><label>Unit (e.g. orang, unit / jam)</label><input value={form.unit || ""} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></div>
               <div className="field">
@@ -1229,13 +1273,14 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticket
 
 function OrderTicketPreview({ order, ticketById, getOrderTotal }) {
   const [qrSrc, setQrSrc] = useState("");
+  const ticketCode = order.ticket?.scanCode || order.ticket?.id || order.code;
   useEffect(() => {
     let active = true;
-    qrImageDataURL(order.qrPayload || order.code).then((url) => {
+    qrImageDataURL(ticketCode).then((url) => {
       if (active && url) setQrSrc(url);
     });
     return () => { active = false; };
-  }, [order.code, order.qrPayload]);
+  }, [ticketCode]);
 
   const itemsText = (order.items || [])
     .map((it) => `${it.qty} x ${ticketById?.(it.id)?.name || it.id}${it.timeSlot ? ` (${it.timeSlot})` : ""}`)
@@ -1259,7 +1304,7 @@ function OrderTicketPreview({ order, ticketById, getOrderTotal }) {
             <div><dt>Nomor WhatsApp</dt><dd>{order.buyer?.whatsapp || "-"}</dd></div>
             <div><dt>Email</dt><dd>{order.buyer?.email || "-"}</dd></div>
             <div><dt>Status email</dt><dd>{order.emailStatus || "-"}</dd></div>
-            <div><dt>ID Tiket</dt><dd>{order.ticket?.id || "-"}</dd></div>
+            <div><dt>Kode Tiket</dt><dd>{order.ticket?.scanCode || order.ticket?.id || order.code}</dd></div>
             <div><dt>Total bayar</dt><dd>{formatIDR(getOrderTotal ? getOrderTotal(order) : 0)}</dd></div>
           </dl>
         </div>
