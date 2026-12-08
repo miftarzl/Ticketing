@@ -636,42 +636,136 @@ func SortOrdersDesc(orders []map[string]any) {
 }
 
 func (s *Store) GetEffectiveTickets(ctx context.Context) []catalog.Ticket {
-	out := make([]catalog.Ticket, len(catalog.Tickets))
-	copy(out, catalog.Tickets)
-	for i := range out {
-		if out[i].LoyaltyPoints == 0 {
-			p := out[i].Price / 10000
+	var ovItems map[string]any
+	var customItems map[string]any
+	deletedMap := map[string]bool{}
+
+	if s.FS != nil {
+		if doc, err := s.FS.GetDoc(ctx, "settings", "catalog_overrides"); err == nil && doc != nil {
+			ovItems, _ = doc.Data["items"].(map[string]any)
+			customItems, _ = doc.Data["custom"].(map[string]any)
+			for _, id := range StringSlice(doc.Data["deleted"]) {
+				deletedMap[id] = true
+			}
+		}
+	}
+
+	out := make([]catalog.Ticket, 0, len(catalog.Tickets)+len(customItems))
+	for _, base := range catalog.Tickets {
+		if deletedMap[base.ID] {
+			continue
+		}
+		t := base
+		if t.LoyaltyPoints == 0 {
+			p := t.Price / 10000
 			if p < 1 {
 				p = 1
 			}
-			out[i].LoyaltyPoints = p
+			t.LoyaltyPoints = p
+		}
+		if ov, ok := ovItems[t.ID].(map[string]any); ok {
+			applyTicketOverride(&t, ov)
+		}
+		out = append(out, t)
+	}
+
+	for id, raw := range customItems {
+		if deletedMap[id] {
+			continue
+		}
+		m, _ := raw.(map[string]any)
+		if m == nil {
+			continue
+		}
+		t := catalog.Ticket{
+			ID:           id,
+			Color:        Str(m["color"]),
+			Category:     Str(m["category"]),
+			Layout:       "row",
+			Unit:         Str(m["unit"]),
+			Image:        Str(m["image"]),
+			ImageAlt:     Str(m["name"]),
+			Width:        1200,
+			Height:       800,
+			PerPerson:    !Bool(m["requiresSlot"]) && Str(m["category"]) != "paket",
+			RequiresSlot: Bool(m["requiresSlot"]),
+			DefaultStock: Int(m["defaultStock"]),
+		}
+		if t.Color == "" {
+			t.Color = "tosca"
+		}
+		if t.Unit == "" {
+			if t.RequiresSlot {
+				t.Unit = "unit / jam"
+			} else {
+				t.Unit = "orang"
+			}
+		}
+		if t.Image == "" {
+			t.Image = "assets/danau-archipelago.jpg"
+		}
+		applyTicketOverride(&t, m)
+		out = append(out, t)
+	}
+	return out
+}
+
+func applyTicketOverride(t *catalog.Ticket, ov map[string]any) {
+	if n := Str(ov["name"]); n != "" {
+		t.Name = n
+	}
+	if desc := Str(ov["description"]); desc != "" {
+		t.Description = desc
+	}
+	if p := Int(ov["price"]); p > 0 {
+		t.Price = p
+	}
+	if img := Str(ov["image"]); img != "" {
+		t.Image = img
+	}
+	if cat := Str(ov["category"]); cat != "" {
+		t.Category = cat
+	}
+	if u := Str(ov["unit"]); u != "" {
+		t.Unit = u
+	}
+	if lp, hasLP := ov["loyaltyPoints"]; hasLP {
+		if n := Int(lp); n >= 0 {
+			t.LoyaltyPoints = n
 		}
 	}
-	if s.FS == nil {
-		return out
-	}
-	doc, err := s.FS.GetDoc(ctx, "settings", "catalog_overrides")
-	if err != nil || doc == nil {
-		return out
-	}
-	items, _ := doc.Data["items"].(map[string]any)
-	for i := range out {
-		if ov, ok := items[out[i].ID].(map[string]any); ok {
-			if n := Str(ov["name"]); n != "" {
-				out[i].Name = n
-			}
-			if desc := Str(ov["description"]); desc != "" {
-				out[i].Description = desc
-			}
-			if p := Int(ov["price"]); p > 0 {
-				out[i].Price = p
-			}
-			if lp, hasLP := ov["loyaltyPoints"]; hasLP {
-				if n := Int(lp); n >= 0 {
-					out[i].LoyaltyPoints = n
-				}
-			}
+}
+
+func (s *Store) GetEffectiveWahana(ctx context.Context) []catalog.Wahana {
+	out := make([]catalog.Wahana, len(catalog.WahanaList))
+	copy(out, catalog.WahanaList)
+	existing := map[string]bool{}
+	for _, w := range out {
+		if w.TicketID != "" {
+			existing[w.TicketID] = true
 		}
+	}
+	for _, t := range s.GetEffectiveTickets(ctx) {
+		if existing[t.ID] || t.ID == "paket-keluarga" || t.ID == "tiket-masuk" {
+			continue
+		}
+		lbl := "Wahana"
+		if t.Category == "sewa" {
+			lbl = "Sewa & Permainan"
+		} else if t.Category == "budaya" {
+			lbl = "Budaya"
+		}
+		out = append(out, catalog.Wahana{
+			Name:     t.Name,
+			Label:    lbl,
+			Color:    t.Color,
+			Text:     t.Description,
+			TicketID: t.ID,
+			Detail:   t.Description,
+			Image:    t.Image,
+			Width:    1200,
+			Height:   800,
+		})
 	}
 	return out
 }

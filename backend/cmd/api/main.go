@@ -122,7 +122,9 @@ func main() {
 			admin.DELETE("/loyalty/rewards/:id", h.AdminDeleteReward)
 
 			admin.GET("/attractions", h.AdminListAttractions)
+			admin.POST("/attractions", h.AdminCreateAttraction)
 			admin.PUT("/attractions/:id", h.AdminUpdateAttraction)
+			admin.DELETE("/attractions/:id", h.AdminDeleteAttraction)
 		}
 	}
 

@@ -571,24 +571,59 @@ export function AdminPage({ defaultTab = "overview" }) {
 
             {tab === "attractions" && (
               <div className="card card-pad">
-                <p className="muted" style={{ marginBottom: 16 }}>
-                  Manage attraction ticket names, prices, and loyalty points earned per ticket purchased.
-                </p>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
+                  <p className="muted" style={{ margin: 0 }}>
+                    Create, edit, or delete attractions &amp; rentals. New rentals/attractions automatically appear on the Tickets &amp; Attractions pages.
+                  </p>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() =>
+                      setModal({
+                        type: "createAttraction",
+                        data: { name: "", description: "", price: 25000, category: "sewa", unit: "unit / jam", image: "assets/kereta-keliling.jpg", loyaltyPoints: 2, requiresSlot: true, defaultStock: 25 },
+                      })
+                    }
+                  >
+                    + Add Attraction / Rental
+                  </button>
+                </div>
                 <div className="table-wrap">
                   <table className="data-table">
                     <thead>
-                      <tr><th>Attraction / Ticket</th><th>Category</th><th>Price</th><th>Loyalty Points</th><th>Actions</th></tr>
+                      <tr><th>Image</th><th>Attraction / Ticket</th><th>Category</th><th>Price</th><th>Loyalty Points</th><th>Actions</th></tr>
                     </thead>
                     <tbody>
                       {attractions.map((at) => (
                         <tr key={at.id}>
+                          <td>
+                            <img
+                              src={at.image?.startsWith("http") || at.image?.startsWith("/") ? at.image : `/${at.image || "assets/danau-archipelago.jpg"}`}
+                              alt={at.name}
+                              style={{ width: 56, height: 40, objectFit: "cover", borderRadius: 6 }}
+                            />
+                          </td>
                           <td><strong>{at.name}</strong><br /><span className="small muted">{at.id}</span></td>
                           <td>{at.category}</td>
                           <td>{formatIDR(at.price)}</td>
                           <td><span className="status-tag status-paid">+{at.loyaltyPoints || 0} pts</span></td>
-                          <td>
+                          <td style={{ display: "flex", gap: 6 }}>
                             <button className="btn btn-outline" onClick={() => setModal({ type: "editAttraction", data: { ...at } })}>
                               Edit
+                            </button>
+                            <button
+                              className="btn btn-ghost"
+                              onClick={async () => {
+                                if (!window.confirm(`Delete ${at.name}?`)) return;
+                                try {
+                                  await apiRequest(`/api/admin/attractions/${at.id}`, { method: "DELETE", area: "admin" });
+                                  toast("Attraction deleted.");
+                                  loadAll();
+                                } catch (e) {
+                                  toast(e.message, "error");
+                                }
+                              }}
+                            >
+                              Delete
                             </button>
                           </td>
                         </tr>
@@ -904,6 +939,23 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
           area: "admin",
         });
         toast("Hadiah loyalty diperbarui.");
+      } else if (modal.type === "createAttraction") {
+        await apiRequest("/api/admin/attractions", {
+          method: "POST",
+          body: {
+            name: form.name,
+            description: form.description,
+            price: Number(form.price) || 0,
+            category: form.category,
+            unit: form.unit,
+            image: form.image,
+            loyaltyPoints: Number(form.loyaltyPoints) || 0,
+            requiresSlot: Boolean(form.requiresSlot),
+            defaultStock: Number(form.defaultStock) || 25,
+          },
+          area: "admin",
+        });
+        toast("Attraction / rental created.");
       } else if (modal.type === "editAttraction") {
         await apiRequest(`/api/admin/attractions/${form.id}`, {
           method: "PUT",
@@ -911,6 +963,9 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
             name: form.name,
             description: form.description,
             price: Number(form.price) || 0,
+            image: form.image,
+            category: form.category,
+            unit: form.unit,
             loyaltyPoints: Number(form.loyaltyPoints) || 0,
           },
           area: "admin",
@@ -1059,13 +1114,29 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
               </label>
             </>
           )}
-          {modal.type === "editAttraction" && (
+          {(modal.type === "createAttraction" || modal.type === "editAttraction") && (
             <>
-              <h2>Edit Attraction: {form.name}</h2>
+              <h2>{modal.type === "createAttraction" ? "Add Attraction / Rental" : `Edit: ${form.name}`}</h2>
               <div className="field"><label>Name</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
-              <div className="field"><label>Description</label><input value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+              <div className="field">
+                <label>Category</label>
+                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                  <option value="wahana">Wahana / Attraction</option>
+                  <option value="sewa">Rental / Play (Sewa)</option>
+                  <option value="budaya">Culture / Museum</option>
+                </select>
+              </div>
               <div className="field"><label>Price (IDR)</label><input type="number" min="1000" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></div>
+              <div className="field"><label>Unit (e.g. orang, unit / jam)</label><input value={form.unit || ""} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></div>
+              <div className="field"><label>Image URL / Path (e.g. assets/kereta-gantung.jpg)</label><input value={form.image || ""} onChange={(e) => setForm({ ...form, image: e.target.value })} /></div>
+              <div className="field"><label>Description</label><input value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
               <div className="field"><label>Loyalty Points Earned per Ticket</label><input type="number" min="0" value={form.loyaltyPoints ?? 0} onChange={(e) => setForm({ ...form, loyaltyPoints: Number(e.target.value) })} required /></div>
+              {modal.type === "createAttraction" && (
+                <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+                  <input type="checkbox" style={{ width: 18, height: 18, minHeight: "auto" }} checked={Boolean(form.requiresSlot)} onChange={(e) => setForm({ ...form, requiresSlot: e.target.checked })} />
+                  <span>Requires Hourly Time Slot (Rental)</span>
+                </label>
+              )}
             </>
           )}
           {modal.type === "visitorOrders" && (

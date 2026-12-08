@@ -949,12 +949,78 @@ func (h *Handler) AdminListAttractions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": h.Store.GetEffectiveTickets(c.Request.Context())})
 }
 
+func (h *Handler) AdminCreateAttraction(c *gin.Context) {
+	if _, ok := h.RequireAdminPerm(c, "orders.update"); !ok {
+		return
+	}
+	var body struct {
+		Name          string `json:"name"`
+		Description   string `json:"description"`
+		Price         int    `json:"price"`
+		Category      string `json:"category"`
+		Unit          string `json:"unit"`
+		Image         string `json:"image"`
+		LoyaltyPoints int    `json:"loyaltyPoints"`
+		RequiresSlot  bool   `json:"requiresSlot"`
+		DefaultStock  int    `json:"defaultStock"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "JSON tidak valid"})
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	if len(name) < 2 || body.Price <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama dan harga (> 0) wajib diisi."})
+		return
+	}
+	cat := strings.TrimSpace(body.Category)
+	if cat == "" {
+		cat = "wahana"
+	}
+	if body.RequiresSlot && body.DefaultStock <= 0 {
+		body.DefaultStock = 25
+	}
+	id := "item-" + services.RandomHex(4)
+	ctx := c.Request.Context()
+	data := map[string]any{
+		"key": "catalog_overrides",
+	}
+	if doc, err := h.Store.FS.GetDoc(ctx, "settings", "catalog_overrides"); err == nil && doc != nil {
+		data = doc.Data
+	}
+	custom, _ := data["custom"].(map[string]any)
+	if custom == nil {
+		custom = map[string]any{}
+	}
+	custom[id] = map[string]any{
+		"name":          name,
+		"description":   strings.TrimSpace(body.Description),
+		"price":         body.Price,
+		"category":      cat,
+		"unit":          strings.TrimSpace(body.Unit),
+		"image":         strings.TrimSpace(body.Image),
+		"loyaltyPoints": body.LoyaltyPoints,
+		"requiresSlot":  body.RequiresSlot,
+		"defaultStock":  body.DefaultStock,
+		"color":         "tosca",
+	}
+	data["custom"] = custom
+	data["updatedAt"] = services.NowISO()
+	if err := h.Store.FS.SetDoc(ctx, "settings", "catalog_overrides", data); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menambah wahana/rental."})
+		return
+	}
+	created, _ := h.Store.TicketByID(ctx, id)
+	c.JSON(http.StatusCreated, gin.H{"item": created})
+}
+
 func (h *Handler) AdminUpdateAttraction(c *gin.Context) {
 	if _, ok := h.RequireAdminPerm(c, "orders.update"); !ok {
 		return
 	}
 	id := c.Param("id")
-	if _, ok := catalog.TicketByID(id); !ok {
+	ctx := c.Request.Context()
+	if _, ok := h.Store.TicketByID(ctx, id); !ok {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Wahana / tiket tidak ditemukan."})
 		return
 	}
@@ -962,20 +1028,31 @@ func (h *Handler) AdminUpdateAttraction(c *gin.Context) {
 		Name          *string `json:"name"`
 		Description   *string `json:"description"`
 		Price         *int    `json:"price"`
+		Image         *string `json:"image"`
+		Category      *string `json:"category"`
+		Unit          *string `json:"unit"`
 		LoyaltyPoints *int    `json:"loyaltyPoints"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "JSON tidak valid"})
 		return
 	}
-	ctx := c.Request.Context()
-	items := map[string]any{}
+	data := map[string]any{"key": "catalog_overrides"}
 	if doc, err := h.Store.FS.GetDoc(ctx, "settings", "catalog_overrides"); err == nil && doc != nil {
-		if existing, ok := doc.Data["items"].(map[string]any); ok {
-			items = existing
-		}
+		data = doc.Data
 	}
-	ov, _ := items[id].(map[string]any)
+	custom, _ := data["custom"].(map[string]any)
+	items, _ := data["items"].(map[string]any)
+	if items == nil {
+		items = map[string]any{}
+	}
+	targetMap := items
+	isCustom := false
+	if custom != nil && custom[id] != nil {
+		targetMap = custom
+		isCustom = true
+	}
+	ov, _ := targetMap[id].(map[string]any)
 	if ov == nil {
 		ov = map[string]any{}
 	}
@@ -988,18 +1065,52 @@ func (h *Handler) AdminUpdateAttraction(c *gin.Context) {
 	if body.Price != nil && *body.Price > 0 {
 		ov["price"] = *body.Price
 	}
+	if body.Image != nil {
+		ov["image"] = strings.TrimSpace(*body.Image)
+	}
+	if body.Category != nil && strings.TrimSpace(*body.Category) != "" {
+		ov["category"] = strings.TrimSpace(*body.Category)
+	}
+	if body.Unit != nil && strings.TrimSpace(*body.Unit) != "" {
+		ov["unit"] = strings.TrimSpace(*body.Unit)
+	}
 	if body.LoyaltyPoints != nil && *body.LoyaltyPoints >= 0 {
 		ov["loyaltyPoints"] = *body.LoyaltyPoints
 	}
-	items[id] = ov
-	if err := h.Store.FS.SetDoc(ctx, "settings", "catalog_overrides", map[string]any{
-		"key":       "catalog_overrides",
-		"items":     items,
-		"updatedAt": services.NowISO(),
-	}); err != nil {
+	targetMap[id] = ov
+	if isCustom {
+		data["custom"] = custom
+	} else {
+		data["items"] = items
+	}
+	data["updatedAt"] = services.NowISO()
+	if err := h.Store.FS.SetDoc(ctx, "settings", "catalog_overrides", data); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan perubahan wahana."})
 		return
 	}
 	updated, _ := h.Store.TicketByID(ctx, id)
 	c.JSON(http.StatusOK, gin.H{"item": updated})
+}
+
+func (h *Handler) AdminDeleteAttraction(c *gin.Context) {
+	if _, ok := h.RequireAdminPerm(c, "orders.update"); !ok {
+		return
+	}
+	id := c.Param("id")
+	ctx := c.Request.Context()
+	data := map[string]any{"key": "catalog_overrides"}
+	if doc, err := h.Store.FS.GetDoc(ctx, "settings", "catalog_overrides"); err == nil && doc != nil {
+		data = doc.Data
+	}
+	if custom, ok := data["custom"].(map[string]any); ok && custom[id] != nil {
+		delete(custom, id)
+		data["custom"] = custom
+	} else {
+		deleted := services.StringSlice(data["deleted"])
+		deleted = append(deleted, id)
+		data["deleted"] = deleted
+	}
+	data["updatedAt"] = services.NowISO()
+	_ = h.Store.FS.SetDoc(ctx, "settings", "catalog_overrides", data)
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
