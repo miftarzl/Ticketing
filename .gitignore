@@ -6,3 +6,4 @@ backend/.env
 *firebase-adminsdk*.json
 frontend/dist/
 backend/ticketing-backend.exe
+backend/credentials/
