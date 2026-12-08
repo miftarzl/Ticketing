@@ -19,7 +19,7 @@ export function TicketsPage() {
   const large = tickets.filter((t) => ["large", "side"].includes(t.layout));
   const rows = tickets.filter((t) => t.layout === "row");
 
-  const assetSrc = (img) => (img?.startsWith("/") ? img : `/${img}`);
+  const assetSrc = (img) => (img?.startsWith("/") || img?.startsWith("data:") || img?.startsWith("http") ? img : `/${img}`);
 
   return (
     <div className="container">

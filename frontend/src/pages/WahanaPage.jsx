@@ -6,7 +6,7 @@ export function WahanaPage() {
   const { catalog, catalogLoaded } = useApp();
   const navigate = useNavigate();
 
-  const assetSrc = (img) => (img?.startsWith("/") ? img : `/${img}`);
+  const assetSrc = (img) => (img?.startsWith("/") || img?.startsWith("data:") || img?.startsWith("http") ? img : `/${img}`);
 
   return (
     <div className="container">

@@ -11,7 +11,7 @@ export function wahanaSlug(name) {
 export function WahanaDetailPage() {
   const { slug } = useParams();
   const { catalog, catalogLoaded } = useApp();
-  const assetSrc = (img) => (img?.startsWith("/") ? img : `/${img}`);
+  const assetSrc = (img) => (img?.startsWith("/") || img?.startsWith("data:") || img?.startsWith("http") ? img : `/${img}`);
 
   if (!catalogLoaded) {
     return (

@@ -597,7 +597,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                         <tr key={at.id}>
                           <td>
                             <img
-                              src={at.image?.startsWith("http") || at.image?.startsWith("/") ? at.image : `/${at.image || "assets/danau-archipelago.jpg"}`}
+                              src={at.image?.startsWith("http") || at.image?.startsWith("/") || at.image?.startsWith("data:") ? at.image : `/${at.image || "assets/danau-archipelago.jpg"}`}
                               alt={at.name}
                               style={{ width: 56, height: 40, objectFit: "cover", borderRadius: 6 }}
                             />
@@ -1128,7 +1128,46 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
               </div>
               <div className="field"><label>Price (IDR)</label><input type="number" min="1000" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></div>
               <div className="field"><label>Unit (e.g. orang, unit / jam)</label><input value={form.unit || ""} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></div>
-              <div className="field"><label>Image URL / Path (e.g. assets/kereta-gantung.jpg)</label><input value={form.image || ""} onChange={(e) => setForm({ ...form, image: e.target.value })} /></div>
+              <div className="field">
+                <label>Image</label>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <label className="btn btn-outline" style={{ cursor: "pointer" }}>
+                    Choose Image from Gallery / Files
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const img = new Image();
+                          img.onload = () => {
+                            const maxW = 960;
+                            const scale = img.width > maxW ? maxW / img.width : 1;
+                            const canvas = document.createElement("canvas");
+                            canvas.width = Math.round(img.width * scale);
+                            canvas.height = Math.round(img.height * scale);
+                            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+                            setForm((prev) => ({ ...prev, image: canvas.toDataURL("image/jpeg", 0.78) }));
+                          };
+                          img.src = reader.result;
+                        };
+                        reader.readAsDataURL(file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {form.image && (
+                    <img
+                      src={form.image.startsWith("http") || form.image.startsWith("/") || form.image.startsWith("data:") ? form.image : `/${form.image}`}
+                      alt="Preview"
+                      style={{ width: 72, height: 48, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)" }}
+                    />
+                  )}
+                </div>
+              </div>
               <div className="field"><label>Description</label><input value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
               <div className="field"><label>Loyalty Points Earned per Ticket</label><input type="number" min="0" value={form.loyaltyPoints ?? 0} onChange={(e) => setForm({ ...form, loyaltyPoints: Number(e.target.value) })} required /></div>
               {modal.type === "createAttraction" && (
