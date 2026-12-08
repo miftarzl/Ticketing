@@ -295,25 +295,6 @@ export function BookingPage() {
                 {errors.email && <span className="error">{errors.email}</span>}
               </div>
             </section>
-
-            <section className="card card-pad" aria-labelledby="payment-method-title">
-              <h2 id="payment-method-title">Metode pembayaran</h2>
-              {catalog.paymentMethods.map((pm) => (
-                <label key={pm.id} className="radio-card">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value={pm.id}
-                    checked={paymentMethod === pm.id}
-                    onChange={() => setPaymentMethod(pm.id)}
-                  />
-                  <div>
-                    <strong>{pm.name}</strong>
-                    <span>{pm.text}</span>
-                  </div>
-                </label>
-              ))}
-            </section>
           </div>
 
           <aside>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { apiRequest, formatIDR, formatVisitDate, sha256 } from "../lib/api";
+import { apiRequest, formatIDR, formatVisitDate, sha256, visitorsText } from "../lib/api";
+import { qrImageDataURL } from "../lib/pdfTicket";
 
 export function AdminPage({ defaultTab = "overview" }) {
   const { adminUser, catalog, hasPermission, logout, getOrderTotal, ticketById, toast } = useApp();
@@ -424,25 +425,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                           <td>{o.status}</td>
                           <td>{formatIDR(getOrderTotal(o))}</td>
                           <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            {hasPermission("orders.update", "admin") && (
-                              <button className="btn btn-outline" onClick={() => setModal({ type: "editOrder", data: { ...o } })}>Ubah</button>
-                            )}
-                            {hasPermission("orders.update", "admin") && o.status === "paid" && (
-                              <button
-                                className="btn btn-ghost"
-                                onClick={async () => {
-                                  try {
-                                    const r = await apiRequest(`/api/orders/${o.code}/resend-email`, { method: "POST", area: "admin" });
-                                    toast(`E-tiket dikirim ulang: ${r.order.emailStatus}`);
-                                    loadAll();
-                                  } catch (e) {
-                                    toast(e.message, "error");
-                                  }
-                                }}
-                              >
-                                Kirim ulang
-                              </button>
-                            )}
+                            <button className="btn btn-outline" onClick={() => setModal({ type: "viewOrder", data: { ...o } })}>Detail Tiket</button>
                             {hasPermission("orders.delete", "admin") && (
                               <button
                                 className="btn btn-ghost"
@@ -871,13 +854,15 @@ export function AdminPage({ defaultTab = "overview" }) {
             loadAll();
           }}
           toast={toast}
+          ticketById={ticketById}
+          getOrderTotal={getOrderTotal}
         />
       )}
     </div>
   );
 }
 
-function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
+function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast, ticketById, getOrderTotal }) {
   const [form, setForm] = useState(modal.data);
   const [saving, setSaving] = useState(false);
 
@@ -949,6 +934,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
             category: form.category,
             unit: form.unit,
             image: form.image,
+            images: form.images || (form.image ? [form.image] : []),
             loyaltyPoints: Number(form.loyaltyPoints) || 0,
             requiresSlot: Boolean(form.requiresSlot),
             defaultStock: Number(form.defaultStock) || 25,
@@ -964,6 +950,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
             description: form.description,
             price: Number(form.price) || 0,
             image: form.image,
+            images: form.images || (form.image ? [form.image] : []),
             category: form.category,
             unit: form.unit,
             loyaltyPoints: Number(form.loyaltyPoints) || 0,
@@ -985,7 +972,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
       style={{ position: "fixed", inset: 0, background: "rgb(14 58 38 / 0.45)", display: "grid", placeItems: "center", zIndex: 100, padding: 20 }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="dialog" style={{ position: "static", margin: 0, width: "min(500px, 100%)", background: "var(--white)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-lg)" }}>
+      <div className="dialog" style={{ position: "static", margin: 0, width: modal.type === "viewOrder" ? "min(860px, 100%)" : "min(500px, 100%)", background: "var(--white)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-lg)" }}>
         <form className="dialog-inner" onSubmit={submit}>
           {(modal.type === "createUser" || modal.type === "editUser") && (
             <>
@@ -1024,22 +1011,8 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
               <div className="field"><label>Kata sandi sementara</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
             </>
           )}
-          {modal.type === "editOrder" && (
-            <>
-              <h2>Ubah Pesanan {form.code}</h2>
-              <div className="field">
-                <label>Status</label>
-                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                  <option value="unpaid">Belum dibayar</option>
-                  <option value="paid">Sudah dibayar</option>
-                  <option value="cancelled">Dibatalkan</option>
-                </select>
-              </div>
-              <div className="field"><label>Tanggal kunjungan</label><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
-              <div className="field"><label>Nama pemesan</label><input value={form.buyer?.name || ""} onChange={(e) => setForm({ ...form, buyer: { ...form.buyer, name: e.target.value } })} /></div>
-              <div className="field"><label>WhatsApp pemesan</label><input value={form.buyer?.whatsapp || ""} onChange={(e) => setForm({ ...form, buyer: { ...form.buyer, whatsapp: e.target.value } })} /></div>
-              <div className="field"><label>Email pemesan</label><input type="email" value={form.buyer?.email || ""} onChange={(e) => setForm({ ...form, buyer: { ...form.buyer, email: e.target.value } })} /></div>
-            </>
+          {modal.type === "viewOrder" && (
+            <OrderTicketPreview order={form} ticketById={ticketById} getOrderTotal={getOrderTotal} />
           )}
           {(modal.type === "createRole" || modal.type === "editRole") && (
             <>
@@ -1129,43 +1102,80 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
               <div className="field"><label>Price (IDR)</label><input type="number" min="1000" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></div>
               <div className="field"><label>Unit (e.g. orang, unit / jam)</label><input value={form.unit || ""} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></div>
               <div className="field">
-                <label>Image</label>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  <label className="btn btn-outline" style={{ cursor: "pointer" }}>
-                    Choose Image from Gallery / Files
+                <label>Images (can select multiple)</label>
+                <div style={{ display: "grid", gap: 10 }}>
+                  <label className="btn btn-outline" style={{ cursor: "pointer", justifySelf: "start" }}>
+                    + Choose Images from Gallery / Files
                     <input
                       type="file"
                       accept="image/*"
+                      multiple
                       hidden
                       onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const img = new Image();
-                          img.onload = () => {
-                            const maxW = 960;
-                            const scale = img.width > maxW ? maxW / img.width : 1;
-                            const canvas = document.createElement("canvas");
-                            canvas.width = Math.round(img.width * scale);
-                            canvas.height = Math.round(img.height * scale);
-                            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-                            setForm((prev) => ({ ...prev, image: canvas.toDataURL("image/jpeg", 0.78) }));
+                        const files = Array.from(e.target.files || []);
+                        files.forEach((file) => {
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const img = new Image();
+                            img.onload = () => {
+                              const maxW = 960;
+                              const scale = img.width > maxW ? maxW / img.width : 1;
+                              const canvas = document.createElement("canvas");
+                              canvas.width = Math.round(img.width * scale);
+                              canvas.height = Math.round(img.height * scale);
+                              canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+                              const url = canvas.toDataURL("image/jpeg", 0.78);
+                              setForm((prev) => {
+                                const list = prev.images?.length ? [...prev.images] : prev.image ? [prev.image] : [];
+                                const next = [...list, url];
+                                return { ...prev, image: next[0], images: next };
+                              });
+                            };
+                            img.src = reader.result;
                           };
-                          img.src = reader.result;
-                        };
-                        reader.readAsDataURL(file);
+                          reader.readAsDataURL(file);
+                        });
                         e.target.value = "";
                       }}
                     />
                   </label>
-                  {form.image && (
-                    <img
-                      src={form.image.startsWith("http") || form.image.startsWith("/") || form.image.startsWith("data:") ? form.image : `/${form.image}`}
-                      alt="Preview"
-                      style={{ width: 72, height: 48, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)" }}
-                    />
-                  )}
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {(form.images?.length ? form.images : form.image ? [form.image] : []).map((imgUrl, idx) => (
+                      <div key={idx} style={{ position: "relative" }}>
+                        <img
+                          src={imgUrl.startsWith("http") || imgUrl.startsWith("/") || imgUrl.startsWith("data:") ? imgUrl : `/${imgUrl}`}
+                          alt={`Preview ${idx + 1}`}
+                          style={{ width: 72, height: 48, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)" }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const list = form.images?.length ? [...form.images] : form.image ? [form.image] : [];
+                            const next = list.filter((_, i) => i !== idx);
+                            setForm((prev) => ({ ...prev, images: next, image: next[0] || "" }));
+                          }}
+                          style={{
+                            position: "absolute",
+                            top: -6,
+                            right: -6,
+                            width: 20,
+                            height: 20,
+                            borderRadius: "50%",
+                            border: "none",
+                            background: "var(--danger)",
+                            color: "#fff",
+                            fontSize: 12,
+                            cursor: "pointer",
+                            lineHeight: "20px",
+                            padding: 0,
+                          }}
+                          title="Remove image"
+                        >
+                          &times;
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div className="field"><label>Description</label><input value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
@@ -1206,7 +1216,7 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
             </div>
           )}
           <div className="dialog-actions">
-            {modal.type !== "visitorOrders" && (
+            {modal.type !== "visitorOrders" && modal.type !== "viewOrder" && (
               <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
             )}
             <button className="btn btn-outline" type="button" onClick={onClose}>Close</button>
@@ -1214,5 +1224,53 @@ function AdminModal({ modal, roles, permCatalog, onClose, onSaved, toast }) {
         </form>
       </div>
     </div>
+  );
+}
+
+function OrderTicketPreview({ order, ticketById, getOrderTotal }) {
+  const [qrSrc, setQrSrc] = useState("");
+  useEffect(() => {
+    let active = true;
+    qrImageDataURL(order.qrPayload || order.code).then((url) => {
+      if (active && url) setQrSrc(url);
+    });
+    return () => { active = false; };
+  }, [order.code, order.qrPayload]);
+
+  const itemsText = (order.items || [])
+    .map((it) => `${it.qty} x ${ticketById?.(it.id)?.name || it.id}${it.timeSlot ? ` (${it.timeSlot})` : ""}`)
+    .join(" dan ");
+
+  return (
+    <article className="card ticket-sheet" style={{ margin: 0, boxShadow: "none", border: "1px solid var(--line)" }}>
+      <div className="ticket-sheet-head">
+        <div>
+          <strong>TMII Tiket</strong>
+          <p style={{ margin: "4px 0 0" }}>Kode pesanan <strong>{order.code}</strong></p>
+        </div>
+      </div>
+      <div className="ticket-sheet-body">
+        <div>
+          <h2 style={{ marginBottom: 14 }}>{itemsText}</h2>
+          <dl className="ticket-details">
+            <div><dt>Tanggal kunjungan</dt><dd>{formatVisitDate(order.date)}</dd></div>
+            <div><dt>Jumlah pengunjung</dt><dd>{visitorsText(order)}</dd></div>
+            <div><dt>Nama pemesan</dt><dd>{order.buyer?.name || "-"}</dd></div>
+            <div><dt>Nomor WhatsApp</dt><dd>{order.buyer?.whatsapp || "-"}</dd></div>
+            <div><dt>Email</dt><dd>{order.buyer?.email || "-"}</dd></div>
+            <div><dt>Status email</dt><dd>{order.emailStatus || "-"}</dd></div>
+            <div><dt>ID Tiket</dt><dd>{order.ticket?.id || "-"}</dd></div>
+            <div><dt>Total bayar</dt><dd>{formatIDR(getOrderTotal ? getOrderTotal(order) : 0)}</dd></div>
+          </dl>
+        </div>
+        <div className="qr-box">
+          {qrSrc ? (
+            <img src={qrSrc} alt={`Kode QR untuk pesanan ${order.code}`} style={{ width: 220, height: 220, margin: "0 auto" }} />
+          ) : (
+            <p className="muted">Membuat QR...</p>
+          )}
+        </div>
+      </div>
+    </article>
   );
 }

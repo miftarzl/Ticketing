@@ -25,8 +25,9 @@ type Ticket struct {
 	CapacityChildren int    `json:"capacityChildren,omitempty"`
 	Category         string `json:"category"`
 	Layout           string `json:"layout"`
-	Image            string `json:"image"`
-	ImageAlt         string `json:"imageAlt"`
+	Image            string   `json:"image"`
+	Images           []string `json:"images,omitempty"`
+	ImageAlt         string   `json:"imageAlt"`
 	Width            int    `json:"width"`
 	Height           int    `json:"height"`
 }
@@ -40,8 +41,9 @@ type Wahana struct {
 	Text     string `json:"text"`
 	TicketID string `json:"ticketId,omitempty"`
 	Detail   string `json:"detail"`
-	Image    string `json:"image"`
-	Width    int    `json:"width"`
+	Image    string   `json:"image"`
+	Images   []string `json:"images,omitempty"`
+	Width    int      `json:"width"`
 	Height   int    `json:"height"`
 }
 

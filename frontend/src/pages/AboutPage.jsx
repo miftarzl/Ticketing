@@ -24,7 +24,7 @@ export function AboutPage() {
           </p>
         </div>
         <figure className="about-photo">
-          <img src="/assets/about-utama.jpg" alt="Kawasan anjungan TMII dilihat dari atas" />
+          <img src="/assets/tentang-utama.jpg" alt="Kawasan anjungan TMII dilihat dari atas" />
           <figcaption>
             Kawasan anjungan dilihat dari atas: rumah adat di tepi danau, dengan jalur kereta keliling melintas di sampingnya.
           </figcaption>

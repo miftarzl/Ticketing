@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 
@@ -24,6 +25,7 @@ export function WahanaDetailPage() {
   }
 
   const w = catalog.wahana.find((item) => wahanaSlug(item.name) === slug);
+  const [activeIdx, setActiveIdx] = useState(0);
 
   if (!w) {
     return (
@@ -39,6 +41,9 @@ export function WahanaDetailPage() {
     );
   }
 
+  const gallery = w.images?.length ? w.images : w.image ? [w.image] : [];
+  const mainImg = gallery[activeIdx] || gallery[0];
+
   return (
     <div className="container">
       <div style={{ marginBottom: 16 }}>
@@ -49,12 +54,33 @@ export function WahanaDetailPage() {
 
       <article className={`card cat-${w.color}`} style={{ overflow: "hidden" }}>
         <img
-          src={assetSrc(w.image)}
+          src={assetSrc(mainImg)}
           alt={w.name}
           width={w.width}
           height={w.height}
           style={{ width: "100%", maxHeight: 460, objectFit: "cover", display: "block" }}
         />
+        {gallery.length > 1 && (
+          <div style={{ display: "flex", gap: 10, padding: "12px 24px 0", flexWrap: "wrap" }}>
+            {gallery.map((imgUrl, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setActiveIdx(idx)}
+                style={{
+                  padding: 0,
+                  border: idx === activeIdx ? "2px solid var(--green-700)" : "1px solid var(--line)",
+                  borderRadius: 8,
+                  overflow: "hidden",
+                  cursor: "pointer",
+                  background: "none",
+                }}
+              >
+                <img src={assetSrc(imgUrl)} alt={`${w.name} ${idx + 1}`} style={{ width: 84, height: 56, objectFit: "cover", display: "block" }} />
+              </button>
+            ))}
+          </div>
+        )}
         <div className="card-pad">
           <span className="cat-chip">{w.label}</span>
           <h1 style={{ marginTop: 10, marginBottom: 12 }}>{w.name}</h1>

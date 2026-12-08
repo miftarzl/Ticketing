@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { guestContact, useApp } from "../context/AppContext";
 import { apiRequest, formatIDR, formatVisitDate, visitorsText } from "../lib/api";
-import { barcodeDataURL, downloadTicketPDF, qrImageDataURL } from "../lib/pdfTicket";
+import { downloadTicketPDF, qrImageDataURL } from "../lib/pdfTicket";
 
 export function TicketPage() {
   const [params] = useSearchParams();
@@ -12,7 +12,6 @@ export function TicketPage() {
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
   const [qrSrc, setQrSrc] = useState("");
-  const [refreshIn, setRefreshIn] = useState(30);
   const [resending, setResending] = useState(false);
 
   const loadOrder = async () => {
@@ -36,32 +35,11 @@ export function TicketPage() {
   useEffect(() => {
     if (!order || order.status !== "paid") return undefined;
     let active = true;
-    const fetchQR = async () => {
-      try {
-        const res = await apiRequest(`/api/orders/${order.code}/qr?contact=${encodeURIComponent(guestContact())}`);
-        const dataUrl = await qrImageDataURL(res.token);
-        if (active && dataUrl) {
-          setQrSrc(dataUrl);
-          setRefreshIn(res.refreshIn || 30);
-        }
-      } catch {
-        const fallback = await qrImageDataURL(order.qrPayload || order.code);
-        if (active && fallback) setQrSrc(fallback);
-      }
-    };
-    fetchQR();
-    const timer = setInterval(() => {
-      setRefreshIn((prev) => {
-        if (prev <= 1) {
-          fetchQR();
-          return 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    qrImageDataURL(order.qrPayload || order.code).then((dataUrl) => {
+      if (active && dataUrl) setQrSrc(dataUrl);
+    });
     return () => {
       active = false;
-      clearInterval(timer);
     };
   }, [order]);
 
@@ -103,8 +81,6 @@ export function TicketPage() {
     );
   }
 
-  const scanCode = order.ticket?.scanCode || order.ticket?.id || order.code;
-  const barcodeSrc = barcodeDataURL(scanCode);
   const itemsText = (order.items || [])
     .map((it) => `${it.qty} x ${ticketById(it.id)?.name || it.id}${it.timeSlot ? ` (${it.timeSlot})` : ""}`)
     .join(" dan ");
@@ -155,7 +131,6 @@ export function TicketPage() {
               {order.isExample ? " (contoh)" : ""}
             </p>
           </div>
-          <span className="status-tag status-paid">Sudah dibayar</span>
         </div>
 
         <div className="ticket-sheet-body">
@@ -179,15 +154,6 @@ export function TicketPage() {
             ) : (
               <p className="muted">Membuat QR...</p>
             )}
-            <p className="small muted" style={{ marginTop: 8 }}>
-              QR dinamis diperbarui otomatis dalam <strong>{refreshIn} detik</strong>
-            </p>
-            {barcodeSrc && (
-              <img src={barcodeSrc} alt={`Barcode ${scanCode}`} style={{ margin: "12px auto 0", maxWidth: "100%" }} />
-            )}
-            <p className="small muted" style={{ marginTop: 8 }}>
-              Kode pindai cadangan: <strong>{scanCode}</strong>
-            </p>
           </div>
         </div>
       </article>

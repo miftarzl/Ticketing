@@ -958,9 +958,10 @@ func (h *Handler) AdminCreateAttraction(c *gin.Context) {
 		Description   string `json:"description"`
 		Price         int    `json:"price"`
 		Category      string `json:"category"`
-		Unit          string `json:"unit"`
-		Image         string `json:"image"`
-		LoyaltyPoints int    `json:"loyaltyPoints"`
+		Unit          string   `json:"unit"`
+		Image         string   `json:"image"`
+		Images        []string `json:"images"`
+		LoyaltyPoints int      `json:"loyaltyPoints"`
 		RequiresSlot  bool   `json:"requiresSlot"`
 		DefaultStock  int    `json:"defaultStock"`
 	}
@@ -992,13 +993,18 @@ func (h *Handler) AdminCreateAttraction(c *gin.Context) {
 	if custom == nil {
 		custom = map[string]any{}
 	}
+	img := strings.TrimSpace(body.Image)
+	if img == "" && len(body.Images) > 0 {
+		img = body.Images[0]
+	}
 	custom[id] = map[string]any{
 		"name":          name,
 		"description":   strings.TrimSpace(body.Description),
 		"price":         body.Price,
 		"category":      cat,
 		"unit":          strings.TrimSpace(body.Unit),
-		"image":         strings.TrimSpace(body.Image),
+		"image":         img,
+		"images":        body.Images,
 		"loyaltyPoints": body.LoyaltyPoints,
 		"requiresSlot":  body.RequiresSlot,
 		"defaultStock":  body.DefaultStock,
@@ -1027,9 +1033,10 @@ func (h *Handler) AdminUpdateAttraction(c *gin.Context) {
 	var body struct {
 		Name          *string `json:"name"`
 		Description   *string `json:"description"`
-		Price         *int    `json:"price"`
-		Image         *string `json:"image"`
-		Category      *string `json:"category"`
+		Price         *int     `json:"price"`
+		Image         *string  `json:"image"`
+		Images        []string `json:"images"`
+		Category      *string  `json:"category"`
 		Unit          *string `json:"unit"`
 		LoyaltyPoints *int    `json:"loyaltyPoints"`
 	}
@@ -1067,6 +1074,12 @@ func (h *Handler) AdminUpdateAttraction(c *gin.Context) {
 	}
 	if body.Image != nil {
 		ov["image"] = strings.TrimSpace(*body.Image)
+	}
+	if body.Images != nil {
+		ov["images"] = body.Images
+		if len(body.Images) > 0 && (body.Image == nil || strings.TrimSpace(*body.Image) == "") {
+			ov["image"] = body.Images[0]
+		}
 	}
 	if body.Category != nil && strings.TrimSpace(*body.Category) != "" {
 		ov["category"] = strings.TrimSpace(*body.Category)

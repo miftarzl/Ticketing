@@ -723,6 +723,12 @@ func applyTicketOverride(t *catalog.Ticket, ov map[string]any) {
 	if img := Str(ov["image"]); img != "" {
 		t.Image = img
 	}
+	if imgs := StringSlice(ov["images"]); len(imgs) > 0 {
+		t.Images = imgs
+		if t.Image == "" {
+			t.Image = imgs[0]
+		}
+	}
 	if cat := Str(ov["category"]); cat != "" {
 		t.Category = cat
 	}
@@ -763,6 +769,7 @@ func (s *Store) GetEffectiveWahana(ctx context.Context) []catalog.Wahana {
 			TicketID: t.ID,
 			Detail:   t.Description,
 			Image:    t.Image,
+			Images:   t.Images,
 			Width:    1200,
 			Height:   800,
 		})
