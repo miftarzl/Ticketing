@@ -164,10 +164,9 @@ func validatePartnerURL(raw string) error {
 }
 
 type voucherPartnerRequest struct {
-	PartnerTxID    string `json:"partner_tx_id"`
-	CustomerEmail  string `json:"customer_email"`
-	Amount         int    `json:"amount"`
-	ExpiresInHours int    `json:"expires_in_hours"`
+	PartnerTxID   string `json:"partner_tx_id"`
+	CustomerEmail string `json:"customer_email"`
+	Amount        int    `json:"amount"`
 }
 
 type transferPartnerRequest struct {
@@ -269,7 +268,6 @@ func (h *Handler) redeemPartnerLoyalty(c *gin.Context, redemptionType string) {
 	}
 	var body struct {
 		Points         int    `json:"points"`
-		ExpiresInHours int    `json:"expiresInHours"`
 		IdempotencyKey string `json:"idempotencyKey"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -282,10 +280,6 @@ func (h *Handler) redeemPartnerLoyalty(c *gin.Context, redemptionType string) {
 			return
 		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Masukkan jumlah poin yang valid."})
-		return
-	}
-	if redemptionType == "voucher" && (body.ExpiresInHours < 1 || body.ExpiresInHours > 720) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Masa berlaku voucher harus antara 1 dan 720 jam."})
 		return
 	}
 	idempotencyKey := strings.ToLower(strings.TrimSpace(body.IdempotencyKey))
@@ -336,7 +330,6 @@ func (h *Handler) redeemPartnerLoyalty(c *gin.Context, redemptionType string) {
 			return
 		}
 		body.Points = services.Int(transaction.Data["pointsCost"])
-		body.ExpiresInHours = services.Int(transaction.Data["expiresInHours"])
 	} else if err != firestore.ErrNotFound {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memeriksa transaksi penukaran."})
 		return
@@ -362,7 +355,7 @@ func (h *Handler) redeemPartnerLoyalty(c *gin.Context, redemptionType string) {
 		if redemptionType == "voucher" {
 			partnerRequest = voucherPartnerRequest{
 				PartnerTxID: partnerTxID, CustomerEmail: email,
-				Amount: body.Points * loyaltyPointValue, ExpiresInHours: body.ExpiresInHours,
+				Amount: body.Points * loyaltyPointValue,
 			}
 		} else {
 			partnerRequest = transferPartnerRequest{
@@ -377,7 +370,7 @@ func (h *Handler) redeemPartnerLoyalty(c *gin.Context, redemptionType string) {
 		rawPartnerRequest = string(raw)
 		transactionData := map[string]any{
 			"email": email, "redemptionType": redemptionType, "pointsCost": body.Points,
-			"amount": body.Points * loyaltyPointValue, "expiresInHours": body.ExpiresInHours,
+			"amount":      body.Points * loyaltyPointValue,
 			"partnerTxID": partnerTxID, "idempotencyKey": idempotencyKey,
 			"partnerUrl": target, "partnerRequestBody": rawPartnerRequest,
 			"status": "pending", "createdAt": services.NowISO(),
@@ -404,7 +397,6 @@ func (h *Handler) redeemPartnerLoyalty(c *gin.Context, redemptionType string) {
 			}
 			target = services.Str(transaction.Data["partnerUrl"])
 			body.Points = services.Int(transaction.Data["pointsCost"])
-			body.ExpiresInHours = services.Int(transaction.Data["expiresInHours"])
 		} else if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mencatat transaksi penukaran."})
 			return
@@ -466,7 +458,7 @@ func (h *Handler) respondPartnerRedemption(c *gin.Context, id string, data map[s
 		"pointsCost": services.Int(data["pointsCost"]), "amount": services.Int(data["amount"]),
 		"voucherCode": services.Str(data["voucherCode"]), "partnerTxID": services.Str(data["partnerTxID"]),
 		"idempotencyKey": services.Str(data["idempotencyKey"]), "status": services.Str(data["status"]),
-		"expiresInHours": services.Int(data["expiresInHours"]), "createdAt": services.Str(data["createdAt"]),
+		"createdAt": services.Str(data["createdAt"]),
 	}
 	c.JSON(http.StatusCreated, gin.H{
 		"redemption": redemption,

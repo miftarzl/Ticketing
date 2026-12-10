@@ -826,28 +826,46 @@ export function AdminPage({ defaultTab = "overview" }) {
                 >
                   <h2 style={{ marginTop: 0 }}>Integrasi Partner Loyalty</h2>
                   <p className="muted">Nilai poin tetap Rp 100 per poin. URL wajib HTTPS; kredensial disimpan di backend dan tidak ditampilkan kembali.</p>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
-                    <div className="field">
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4 }}>
+                    <div className="field" style={{ marginBottom: 10 }}>
                       <label>URL generate voucher</label>
-                      <input type="url" placeholder="https://partner.example/api/v1/partner/vouchersGenerate" value={partnerSettings.vouchersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, vouchersUrl: e.target.value })} />
+                      <input style={{ boxSizing: "border-box" }} type="url" placeholder="https://partner.example/api/v1/partner/vouchersGenerate" value={partnerSettings.vouchersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, vouchersUrl: e.target.value })} />
                       <p className="small muted">URL lengkap endpoint API voucher, bukan URL halaman dashboard partner.</p>
                     </div>
-                    <div className="field">
+                    <div className="field" style={{ marginBottom: 10 }}>
                       <label>URL transfer wallet</label>
-                      <input type="url" placeholder="https://partner.example/api/v1/partner/transfersDirect" value={partnerSettings.transfersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, transfersUrl: e.target.value })} />
+                      <input style={{ boxSizing: "border-box" }} type="url" placeholder="https://partner.example/api/v1/partner/transfersDirect" value={partnerSettings.transfersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, transfersUrl: e.target.value })} />
                       <p className="small muted">URL lengkap endpoint API transfer dari dokumentasi partner.</p>
                     </div>
-                    <div className="field">
-                      <label>API Key {partnerSettings.apiKeyConfigured && <span className="small muted">(sudah diatur; kosongkan untuk mempertahankan)</span>}</label>
-                      <input type="password" autoComplete="new-password" value={partnerSettings.apiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, apiKey: e.target.value, clearApiKey: false })} />
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20, marginTop: 8 }}>
+                    <div className="field" style={{ marginBottom: 8 }}>
+                      <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                        <span>API Key</span>
+                        {partnerSettings.apiKeyConfigured && <span className="status-tag status-paid">Sudah tersimpan</span>}
+                      </label>
+                      <input style={{ boxSizing: "border-box" }} type="password" autoComplete="new-password" placeholder={partnerSettings.apiKeyConfigured ? "Kosongkan untuk mempertahankan" : "Masukkan API Key partner"} value={partnerSettings.apiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, apiKey: e.target.value, clearApiKey: false })} />
                       <p className="small muted">API Key integrasi dari partner, bukan akun login dashboard.</p>
-                      {partnerSettings.apiKeyConfigured && <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}><input type="checkbox" checked={partnerSettings.clearApiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearApiKey: e.target.checked, apiKey: "" })} />Hapus API key</label>}
+                      {partnerSettings.apiKeyConfigured && (
+                        <label style={{ display: "inline-flex", width: "fit-content", alignItems: "center", gap: 8, marginTop: 2, cursor: "pointer", fontWeight: 500 }}>
+                          <input type="checkbox" style={{ width: 18, height: 18, minHeight: 18, padding: 0, margin: 0, flexShrink: 0 }} checked={partnerSettings.clearApiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearApiKey: e.target.checked, apiKey: "" })} />
+                          <span>Hapus API key</span>
+                        </label>
+                      )}
                     </div>
-                    <div className="field">
-                      <label>HMAC Secret {partnerSettings.secretConfigured && <span className="small muted">(sudah diatur; kosongkan untuk mempertahankan)</span>}</label>
-                      <input type="password" autoComplete="new-password" value={partnerSettings.secret} onChange={(e) => setPartnerSettings({ ...partnerSettings, secret: e.target.value, clearSecret: false })} />
+                    <div className="field" style={{ marginBottom: 8 }}>
+                      <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                        <span>HMAC Secret</span>
+                        {partnerSettings.secretConfigured && <span className="status-tag status-paid">Sudah tersimpan</span>}
+                      </label>
+                      <input style={{ boxSizing: "border-box" }} type="password" autoComplete="new-password" placeholder={partnerSettings.secretConfigured ? "Kosongkan untuk mempertahankan" : "Masukkan HMAC Secret partner"} value={partnerSettings.secret} onChange={(e) => setPartnerSettings({ ...partnerSettings, secret: e.target.value, clearSecret: false })} />
                       <p className="small muted">Secret HMAC pasangan API Key dari partner.</p>
-                      {partnerSettings.secretConfigured && <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}><input type="checkbox" checked={partnerSettings.clearSecret} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearSecret: e.target.checked, secret: "" })} />Hapus HMAC secret</label>}
+                      {partnerSettings.secretConfigured && (
+                        <label style={{ display: "inline-flex", width: "fit-content", alignItems: "center", gap: 8, marginTop: 2, cursor: "pointer", fontWeight: 500 }}>
+                          <input type="checkbox" style={{ width: 18, height: 18, minHeight: 18, padding: 0, margin: 0, flexShrink: 0 }} checked={partnerSettings.clearSecret} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearSecret: e.target.checked, secret: "" })} />
+                          <span>Hapus HMAC secret</span>
+                        </label>
+                      )}
                     </div>
                   </div>
                   <button className="btn btn-primary" type="submit" disabled={savingPartnerSettings}>{savingPartnerSettings ? "Menyimpan..." : "Simpan Konfigurasi Partner"}</button>

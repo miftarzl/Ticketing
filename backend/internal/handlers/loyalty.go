@@ -69,7 +69,6 @@ func (h *Handler) ListMyRedemptions(c *gin.Context) {
 				"voucherCode":    services.Str(d.Data["voucherCode"]),
 				"partnerTxID":    services.Str(d.Data["partnerTxID"]),
 				"idempotencyKey": services.Str(d.Data["idempotencyKey"]),
-				"expiresInHours": services.Int(d.Data["expiresInHours"]),
 				"status":         status,
 				"createdAt":      services.Str(d.Data["createdAt"]),
 			})

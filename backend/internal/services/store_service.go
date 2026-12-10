@@ -377,6 +377,13 @@ func (s *Store) ComputeLoyaltyPoints(ctx context.Context, email string) int {
 		}
 		points += pts
 	}
+	if adjustments, err := s.FS.ListDocs(ctx, "loyalty_point_adjustments"); err == nil {
+		for _, adjustment := range adjustments {
+			if strings.EqualFold(Str(adjustment.Data["email"]), clean) {
+				points += Int(adjustment.Data["points"])
+			}
+		}
+	}
 	if reds, err := s.FS.ListDocs(ctx, "loyalty_redemptions"); err == nil {
 		for _, r := range reds {
 			if strings.EqualFold(Str(r.Data["email"]), clean) && Str(r.Data["status"]) != "failed" {

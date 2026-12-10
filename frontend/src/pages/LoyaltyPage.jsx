@@ -20,7 +20,6 @@ export function LoyaltyPage() {
   const [points, setPoints] = useState(siteUser?.points ?? 0);
   const [voucherPoints, setVoucherPoints] = useState(50);
   const [transferPoints, setTransferPoints] = useState(1);
-  const [expiresInHours, setExpiresInHours] = useState(24);
   const [partnerAvailability, setPartnerAvailability] = useState({ vouchersEnabled: false, transfersEnabled: false, pointsToRupiahRate: 100 });
   const [loading, setLoading] = useState(true);
   const [redeemingId, setRedeemingId] = useState("");
@@ -88,7 +87,6 @@ export function LoyaltyPage() {
         method: "POST",
         body: {
           points: requestedPoints,
-          expiresInHours: Number(retry?.expiresInHours ?? expiresInHours),
           idempotencyKey,
         },
       });
@@ -219,13 +217,10 @@ export function LoyaltyPage() {
                       <label htmlFor="voucher-points">Poin yang ditukar</label>
                       <input id="voucher-points" type="number" min="50" max={points} value={voucherPoints} onChange={(e) => setVoucherPoints(Number(e.target.value))} required />
                     </div>
-                    <div className="field">
-                      <label htmlFor="voucher-expiry">Masa berlaku (jam)</label>
-                      <input id="voucher-expiry" type="number" min="1" max="720" value={expiresInHours} onChange={(e) => setExpiresInHours(Number(e.target.value))} required />
-                    </div>
                     <p className="small muted" style={{ margin: 0 }}>
                       Nilai voucher Rp {(Math.max(0, voucherPoints) * (partnerAvailability.pointsToRupiahRate || 100)).toLocaleString("id-ID")}.
                     </p>
+                    <p className="small muted" style={{ margin: 0 }}>Voucher aktif selama 10 menit.</p>
                     <button
                       className="btn btn-accent"
                       type="submit"

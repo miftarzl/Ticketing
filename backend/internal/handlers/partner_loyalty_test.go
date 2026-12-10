@@ -17,10 +17,9 @@ func TestPostPartnerRequestSignsExactBodyAndSetsRequiredHeaders(t *testing.T) {
 		idempotencyKey = "8f929d10-09d2-48dd-a843-dcf52945493a"
 	)
 	payload := voucherPartnerRequest{
-		PartnerTxID:    "TMII-8f929d1009d248dda843dcf52945493a",
-		CustomerEmail:  "customer@example.com",
-		Amount:         50000,
-		ExpiresInHours: 24,
+		PartnerTxID:   "TMII-8f929d1009d248dda843dcf52945493a",
+		CustomerEmail: "customer@example.com",
+		Amount:        50000,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rawBody, err := io.ReadAll(r.Body)
@@ -31,6 +30,12 @@ func TestPostPartnerRequestSignsExactBodyAndSetsRequiredHeaders(t *testing.T) {
 		var got voucherPartnerRequest
 		if err := json.Unmarshal(rawBody, &got); err != nil || got != payload {
 			t.Errorf("request body = %s, expected %+v (err %v)", rawBody, payload, err)
+		}
+		var rawFields map[string]any
+		if err := json.Unmarshal(rawBody, &rawFields); err != nil {
+			t.Errorf("decode request fields: %v", err)
+		} else if _, exists := rawFields["expires_in_hours"]; exists {
+			t.Errorf("request must omit expires_in_hours so the partner's 10-minute default applies")
 		}
 		timestamp := r.Header.Get("x-timestamp")
 		if timestamp == "" {
