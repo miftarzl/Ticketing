@@ -22,7 +22,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const loyaltyPointValue = 100
+const (
+	loyaltyPointValue       = 100
+	minPartnerVoucherPoints = 50
+)
+
+func validPartnerRedemptionPoints(redemptionType string, points int) bool {
+	if points <= 0 || points > math.MaxInt/loyaltyPointValue {
+		return false
+	}
+	return redemptionType != "voucher" || points >= minPartnerVoucherPoints
+}
 
 type partnerSettings struct {
 	VouchersURL  string
@@ -266,7 +276,11 @@ func (h *Handler) redeemPartnerLoyalty(c *gin.Context, redemptionType string) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Data penukaran tidak valid."})
 		return
 	}
-	if body.Points <= 0 || body.Points > math.MaxInt/loyaltyPointValue {
+	if !validPartnerRedemptionPoints(redemptionType, body.Points) {
+		if redemptionType == "voucher" && body.Points > 0 && body.Points < minPartnerVoucherPoints {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Voucher partner minimal 50 poin."})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Masukkan jumlah poin yang valid."})
 		return
 	}

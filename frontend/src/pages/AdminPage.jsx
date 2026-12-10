@@ -830,19 +830,23 @@ export function AdminPage({ defaultTab = "overview" }) {
                     <div className="field">
                       <label>URL generate voucher</label>
                       <input type="url" placeholder="https://partner.example/api/v1/partner/vouchersGenerate" value={partnerSettings.vouchersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, vouchersUrl: e.target.value })} />
+                      <p className="small muted">URL lengkap endpoint API voucher, bukan URL halaman dashboard partner.</p>
                     </div>
                     <div className="field">
                       <label>URL transfer wallet</label>
                       <input type="url" placeholder="https://partner.example/api/v1/partner/transfersDirect" value={partnerSettings.transfersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, transfersUrl: e.target.value })} />
+                      <p className="small muted">URL lengkap endpoint API transfer dari dokumentasi partner.</p>
                     </div>
                     <div className="field">
                       <label>API Key {partnerSettings.apiKeyConfigured && <span className="small muted">(sudah diatur; kosongkan untuk mempertahankan)</span>}</label>
                       <input type="password" autoComplete="new-password" value={partnerSettings.apiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, apiKey: e.target.value, clearApiKey: false })} />
+                      <p className="small muted">API Key integrasi dari partner, bukan akun login dashboard.</p>
                       {partnerSettings.apiKeyConfigured && <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}><input type="checkbox" checked={partnerSettings.clearApiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearApiKey: e.target.checked, apiKey: "" })} />Hapus API key</label>}
                     </div>
                     <div className="field">
                       <label>HMAC Secret {partnerSettings.secretConfigured && <span className="small muted">(sudah diatur; kosongkan untuk mempertahankan)</span>}</label>
                       <input type="password" autoComplete="new-password" value={partnerSettings.secret} onChange={(e) => setPartnerSettings({ ...partnerSettings, secret: e.target.value, clearSecret: false })} />
+                      <p className="small muted">Secret HMAC pasangan API Key dari partner.</p>
                       {partnerSettings.secretConfigured && <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}><input type="checkbox" checked={partnerSettings.clearSecret} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearSecret: e.target.checked, secret: "" })} />Hapus HMAC secret</label>}
                     </div>
                   </div>

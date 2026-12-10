@@ -89,3 +89,20 @@ func TestValidUUID(t *testing.T) {
 		t.Fatal("expected malformed UUID to be rejected")
 	}
 }
+
+func TestPartnerVoucherRequiresMinimumPoints(t *testing.T) {
+	for _, test := range []struct {
+		redemptionType string
+		points         int
+		valid          bool
+	}{
+		{redemptionType: "voucher", points: 49, valid: false},
+		{redemptionType: "voucher", points: 50, valid: true},
+		{redemptionType: "transfer", points: 1, valid: true},
+		{redemptionType: "transfer", points: 0, valid: false},
+	} {
+		if got := validPartnerRedemptionPoints(test.redemptionType, test.points); got != test.valid {
+			t.Errorf("validPartnerRedemptionPoints(%q, %d) = %t, want %t", test.redemptionType, test.points, got, test.valid)
+		}
+	}
+}

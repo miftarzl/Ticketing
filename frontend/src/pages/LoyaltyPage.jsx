@@ -15,11 +15,11 @@ function createIdempotencyKey() {
 export function LoyaltyPage() {
   const { siteUser, setSession, toast } = useApp();
   const [tab, setTab] = useState("rewards"); // rewards | history
-  const [partnerMode, setPartnerMode] = useState("voucher");
   const [rewards, setRewards] = useState([]);
   const [redemptions, setRedemptions] = useState([]);
   const [points, setPoints] = useState(siteUser?.points ?? 0);
-  const [pointsToRedeem, setPointsToRedeem] = useState(1);
+  const [voucherPoints, setVoucherPoints] = useState(50);
+  const [transferPoints, setTransferPoints] = useState(1);
   const [expiresInHours, setExpiresInHours] = useState(24);
   const [partnerAvailability, setPartnerAvailability] = useState({ vouchersEnabled: false, transfersEnabled: false, pointsToRupiahRate: 100 });
   const [loading, setLoading] = useState(true);
@@ -74,14 +74,14 @@ export function LoyaltyPage() {
     }
   };
 
-  const handlePartnerRedeem = async (event, mode = partnerMode, retry = null) => {
+  const handlePartnerRedeem = async (event, mode, retry = null) => {
     event?.preventDefault();
     if (!siteUser) {
       toast("Masuk dulu untuk menukar poin loyalty.", "error");
       return;
     }
     const idempotencyKey = retry?.idempotencyKey || createIdempotencyKey();
-    const requestedPoints = Number(retry?.pointsCost ?? pointsToRedeem);
+    const requestedPoints = Number(retry?.pointsCost ?? (mode === "voucher" ? voucherPoints : transferPoints));
     setRedeemingId(retry?.id || mode);
     try {
       const res = await apiRequest(`/api/loyalty/partner/${mode === "voucher" ? "vouchers" : "transfers"}`, {
@@ -168,34 +168,20 @@ export function LoyaltyPage() {
 
       {tab === "rewards" && siteUser && (
         <section className="card card-pad" style={{ marginBottom: 20 }}>
-          <h2 style={{ marginTop: 0 }}>Tukar Poin ke Partner</h2>
-          <p className="muted">Gunakan poin langsung untuk membuat voucher partner atau transfer ke Nayaka Wallet. Kurs 1 poin = Rp {partnerAvailability.pointsToRupiahRate || 100}.</p>
-          <div className="tabs" role="tablist" aria-label="Jenis penukaran partner">
-            <button type="button" aria-selected={partnerMode === "voucher"} onClick={() => setPartnerMode("voucher")}>Voucher Partner</button>
-            <button type="button" aria-selected={partnerMode === "transfer"} onClick={() => setPartnerMode("transfer")}>Transfer Nayaka Wallet</button>
-          </div>
-          {!(partnerMode === "voucher" ? partnerAvailability.vouchersEnabled : partnerAvailability.transfersEnabled) ? (
+          <h2 style={{ marginTop: 0 }}>Transfer poin ke Nayaka Wallet</h2>
+          <p className="muted">Kirim poin langsung ke wallet dengan kurs 1 poin = Rp {partnerAvailability.pointsToRupiahRate || 100}.</p>
+          {!partnerAvailability.transfersEnabled ? (
             <p className="small muted">Layanan ini belum tersedia. Silakan hubungi admin.</p>
           ) : (
-            <form onSubmit={(event) => handlePartnerRedeem(event, partnerMode)} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end", gap: 12 }}>
+            <form onSubmit={(event) => handlePartnerRedeem(event, "transfer")} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end", gap: 12 }}>
               <div className="field">
                 <label htmlFor="partner-points">Poin yang ditukar</label>
-                <input id="partner-points" type="number" min="1" max={points} value={pointsToRedeem} onChange={(e) => setPointsToRedeem(Number(e.target.value))} required />
+                <input id="partner-points" type="number" min="1" max={points} value={transferPoints} onChange={(e) => setTransferPoints(Number(e.target.value))} required />
               </div>
-              {partnerMode === "voucher" && (
-                <div className="field">
-                  <label htmlFor="voucher-expiry">Masa berlaku voucher (jam)</label>
-                  <input id="voucher-expiry" type="number" min="1" max="720" value={expiresInHours} onChange={(e) => setExpiresInHours(Number(e.target.value))} required />
-                </div>
-              )}
               <div>
-                <p className="small muted" style={{ margin: "0 0 8px" }}>
-                  {partnerMode === "voucher"
-                    ? `Nilai voucher: Rp ${(Math.max(0, pointsToRedeem) * (partnerAvailability.pointsToRupiahRate || 100)).toLocaleString("id-ID")}. Voucher akan dikirim ke ${siteUser.email}.`
-                    : `Transfer: ${pointsToRedeem} poin ke ${siteUser.email}.`}
-                </p>
-                <button className="btn btn-accent" type="submit" disabled={redeemingId !== "" || pointsToRedeem <= 0 || pointsToRedeem > points}>
-                  {redeemingId === partnerMode ? "Memproses..." : "Tukar Sekarang"}
+                <p className="small muted" style={{ margin: "0 0 8px" }}>Transfer ke {siteUser.email}.</p>
+                <button className="btn btn-accent" type="submit" disabled={redeemingId !== "" || transferPoints <= 0 || transferPoints > points}>
+                  {redeemingId === "transfer" ? "Memproses..." : "Transfer Poin"}
                 </button>
               </div>
             </form>
@@ -208,6 +194,55 @@ export function LoyaltyPage() {
           <div className="card card-pad"><p className="muted">Memuat daftar hadiah...</p></div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18 }}>
+            <article className="card" style={{ overflow: "hidden", display: "flex", flexDirection: "column" }}>
+              <img
+                src="/assets/coin-convert-uang-transparent.png"
+                alt="Ilustrasi konversi poin menjadi uang"
+                style={{ width: "100%", height: 150, objectFit: "contain", display: "block", padding: "8px 12px 0" }}
+                loading="lazy"
+              />
+              <div className="card-pad" style={{ display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
+                <span className="cat-chip" style={{ alignSelf: "flex-start", background: "var(--kunyit-tint)", color: "var(--kunyit-text)" }}>
+                  Minimal 50 Poin
+                </span>
+                <h3 style={{ margin: 0 }}>Voucher Partner</h3>
+                <p className="muted" style={{ margin: 0, flex: 1 }}>
+                  Tukarkan poin menjadi voucher dan kirim otomatis ke email akunmu. Nilai 1 poin = Rp {partnerAvailability.pointsToRupiahRate || 100}.
+                </p>
+                {!partnerAvailability.vouchersEnabled ? (
+                  <p className="small muted">Layanan voucher belum tersedia. Silakan hubungi admin.</p>
+                ) : !siteUser ? (
+                  <Link className="btn btn-outline" to="/login">Masuk untuk Tukar</Link>
+                ) : (
+                  <form onSubmit={(event) => handlePartnerRedeem(event, "voucher")} style={{ display: "grid", gap: 10 }}>
+                    <div className="field">
+                      <label htmlFor="voucher-points">Poin yang ditukar</label>
+                      <input id="voucher-points" type="number" min="50" max={points} value={voucherPoints} onChange={(e) => setVoucherPoints(Number(e.target.value))} required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="voucher-expiry">Masa berlaku (jam)</label>
+                      <input id="voucher-expiry" type="number" min="1" max="720" value={expiresInHours} onChange={(e) => setExpiresInHours(Number(e.target.value))} required />
+                    </div>
+                    <p className="small muted" style={{ margin: 0 }}>
+                      Nilai voucher Rp {(Math.max(0, voucherPoints) * (partnerAvailability.pointsToRupiahRate || 100)).toLocaleString("id-ID")}.
+                    </p>
+                    <button
+                      className="btn btn-accent"
+                      type="submit"
+                      disabled={redeemingId !== "" || voucherPoints < 50 || voucherPoints > points}
+                    >
+                      {redeemingId === "voucher"
+                        ? "Memproses..."
+                        : points < 50
+                          ? "Butuh minimal 50 poin"
+                          : voucherPoints > points
+                            ? "Poin tidak cukup"
+                            : "Tukar Voucher"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </article>
             {rewards.map((rw) => {
               const enough = siteUser && points >= rw.pointsCost;
               return (
