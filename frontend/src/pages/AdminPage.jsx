@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Menu, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { apiRequest, formatIDR, formatVisitDate, sha256, visitorsText } from "../lib/api";
 import { qrImageDataURL } from "../lib/pdfTicket";
@@ -9,6 +10,7 @@ export function AdminPage({ defaultTab = "overview" }) {
   const navigate = useNavigate();
 
   const [tab, setTab] = useState(defaultTab);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [overview, setOverview] = useState(null);
@@ -149,10 +151,28 @@ export function AdminPage({ defaultTab = "overview" }) {
   });
 
   return (
-    <div className="admin-shell" style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
-      <aside className="admin-side" style={{ background: "var(--green-950)", color: "#fff", padding: 20, display: "flex", flexDirection: "column", gap: 16, position: "sticky", top: 0, height: "100vh", overflowY: "auto" }}>
-        <div className="brand" style={{ color: "#fff" }}>
-          TMII Panel
+    <div className="admin-shell">
+      {sidebarOpen && (
+        <button
+          className="admin-sidebar-backdrop"
+          type="button"
+          aria-label="Tutup menu admin"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <aside id="admin-sidebar" className={`admin-side${sidebarOpen ? " is-open" : ""}`}>
+        <div className="admin-side-heading">
+          <div className="brand" style={{ color: "#fff" }}>
+            TMII Panel
+          </div>
+          <button
+            className="admin-side-close"
+            type="button"
+            aria-label="Tutup menu admin"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
         <div className="small" style={{ opacity: 0.85 }}>
           <div><strong>{adminUser.name}</strong></div>
@@ -161,42 +181,42 @@ export function AdminPage({ defaultTab = "overview" }) {
         </div>
         <nav style={{ display: "grid", gap: 6 }}>
           {hasPermission("dashboard", "admin") && (
-            <button className={`btn ${tab === "overview" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("overview")}>
+            <button className={`btn ${tab === "overview" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("overview"); setSidebarOpen(false); }}>
               Overview
             </button>
           )}
           {hasPermission("orders.read", "admin") && (
-            <button className={`btn ${tab === "orders" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("orders")}>
+            <button className={`btn ${tab === "orders" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("orders"); setSidebarOpen(false); }}>
               Orders
             </button>
           )}
           {hasPermission("orders.update", "admin") && (
             <>
-              <button className={`btn ${tab === "stocks" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("stocks")}>
+              <button className={`btn ${tab === "stocks" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("stocks"); setSidebarOpen(false); }}>
                 Rental Stock
               </button>
-              <button className={`btn ${tab === "attractions" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("attractions")}>
+              <button className={`btn ${tab === "attractions" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("attractions"); setSidebarOpen(false); }}>
                 Attractions &amp; Points
               </button>
             </>
           )}
           {hasPermission("users.read", "admin") && (
-            <button className={`btn ${tab === "users" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("users")}>
+            <button className={`btn ${tab === "users" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("users"); setSidebarOpen(false); }}>
               Users
             </button>
           )}
           {hasPermission("roles.manage", "admin") && (
             <>
-              <button className={`btn ${tab === "roles" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("roles")}>
+              <button className={`btn ${tab === "roles" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("roles"); setSidebarOpen(false); }}>
                 Roles & Permissions
               </button>
-              <button className={`btn ${tab === "loyalty" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("loyalty")}>
+              <button className={`btn ${tab === "loyalty" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("loyalty"); setSidebarOpen(false); }}>
                 Loyalty Rewards
               </button>
             </>
           )}
           {hasPermission("logs", "admin") && (
-            <button className={`btn ${tab === "logs" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => setTab("logs")}>
+            <button className={`btn ${tab === "logs" ? "btn-accent" : "btn-ghost"}`} style={{ justifyContent: "flex-start", color: "#fff" }} onClick={() => { setTab("logs"); setSidebarOpen(false); }}>
               Scan Logs
             </button>
           )}
@@ -223,8 +243,21 @@ export function AdminPage({ defaultTab = "overview" }) {
         </div>
       </aside>
 
-      <main style={{ padding: 28, background: "var(--cream)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+      <main className="admin-main">
+        <div className="admin-mobile-bar">
+          <button
+            className={`admin-menu-toggle${sidebarOpen ? " is-open" : ""}`}
+            type="button"
+            aria-label={sidebarOpen ? "Tutup menu admin" : "Buka menu admin"}
+            aria-expanded={sidebarOpen}
+            aria-controls="admin-sidebar"
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            {sidebarOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
+          <strong>TMII Panel</strong>
+        </div>
+        <div className="admin-content-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <h1 style={{ margin: 0 }}>
             {tab === "overview" && "Operational Overview"}
             {tab === "orders" && "Manage Orders"}
@@ -273,7 +306,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                 )}
 
                 {overview && (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+                  <div className="admin-content-grid">
                     <article className="card chart-card">
                       <h3>Pesanan Lunas (14 Hari Terakhir)</h3>
                       <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 130, paddingTop: 12 }}>
@@ -313,7 +346,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                   const scannedPct = totalExpected > 0 ? Math.min(100, Math.round((totalScanned / totalExpected) * 100)) : 0;
                   const pending = Math.max(0, totalExpected - totalScanned);
                   return (
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+                    <div className="admin-content-grid">
                       <article className="card chart-card" style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
                         <div
                           aria-label={`Check-in ratio ${scannedPct}%`}
