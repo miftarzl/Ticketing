@@ -12,7 +12,8 @@ export default defineConfig({
     manifest: 'manifest.json'
   },
   server: {
-    port: 3000,
+    port: 5173,
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:8000',

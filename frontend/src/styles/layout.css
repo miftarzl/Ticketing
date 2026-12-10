@@ -71,7 +71,7 @@
 .profile-menu .logout { color: var(--terra); border-top: 1px solid var(--line); border-radius: 0; margin-top: 6px; padding-top: 14px; }
 
 .mobile-panel { display: none; border-top: 1px solid var(--line); background: var(--white); }
-.mobile-panel.open { display: block; }
+.mobile-panel.is-open { display: block; }
 .mobile-panel nav { width: var(--container); margin-inline: auto; padding: 12px 0 18px; display: grid; gap: 4px; }
 .mobile-panel a {
   padding: 10px 4px;

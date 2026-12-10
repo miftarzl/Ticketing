@@ -110,7 +110,7 @@ func Load() Config {
 
 	frontendURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_URL")), "/")
 	if frontendURL == "" {
-		frontendURL = "http://localhost:3000"
+		frontendURL = "http://localhost:5173"
 	}
 
 	return Config{

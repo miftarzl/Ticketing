@@ -4,7 +4,7 @@ import { guestContact, useApp } from "../context/AppContext";
 import { apiRequest, formatIDR } from "../lib/api";
 
 export function Layout({ children }) {
-  const { config, catalog, cartCount, siteUser, logout, toasts, paymentModalOrder, setPaymentModalOrder, getOrderTotal, toast } = useApp();
+  const { catalog, cartCount, siteUser, logout, toasts, paymentModalOrder, setPaymentModalOrder, getOrderTotal, toast } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [paying, setPaying] = useState(false);
@@ -83,60 +83,58 @@ export function Layout({ children }) {
             <Link className="header-link hide-mobile" to="/check-order">
               Cek Pesanan
             </Link>
-            {config.accountsEnabled && (
-              siteUser ? (
-                <div className="profile-wrap">
-                  <button
-                    className="profile-button"
-                    type="button"
-                    aria-expanded={profileOpen}
-                    onClick={() => setProfileOpen((v) => !v)}
-                  >
-                    <span className="avatar" aria-hidden="true">
-                      {(siteUser.name || "?").trim().charAt(0).toUpperCase()}
-                    </span>
-                    <span>{siteUser.name.split(" ")[0]}</span>
-                  </button>
-                  {profileOpen && (
-                    <div className="profile-menu">
-                      <p>
-                        <strong>{siteUser.name}</strong>
-                        <br />
-                        <span className="small muted">{siteUser.email}</span>
-                      </p>
-                      <Link to="/profile" onClick={() => setProfileOpen(false)}>
-                        Profil saya
+            {siteUser ? (
+              <div className="profile-wrap">
+                <button
+                  className="profile-button"
+                  type="button"
+                  aria-expanded={profileOpen}
+                  onClick={() => setProfileOpen((v) => !v)}
+                >
+                  <span className="avatar" aria-hidden="true">
+                    {(siteUser.name || "?").trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span>{siteUser.name.split(" ")[0]}</span>
+                </button>
+                {profileOpen && (
+                  <div className="profile-menu">
+                    <p>
+                      <strong>{siteUser.name}</strong>
+                      <br />
+                      <span className="small muted">{siteUser.email}</span>
+                    </p>
+                    <Link to="/profile" onClick={() => setProfileOpen(false)}>
+                      Profil saya
+                    </Link>
+                    <Link to="/loyalty" onClick={() => setProfileOpen(false)}>
+                      Tukar Poin Loyalty
+                    </Link>
+                    <Link to="/orders" onClick={() => setProfileOpen(false)}>
+                      Pesanan saya
+                    </Link>
+                    {siteUser.role === "superadmin" && (
+                      <Link to="/admin" onClick={() => setProfileOpen(false)}>
+                        Super Admin
                       </Link>
-                      <Link to="/loyalty" onClick={() => setProfileOpen(false)}>
-                        Tukar Poin Loyalty
-                      </Link>
-                      <Link to="/orders" onClick={() => setProfileOpen(false)}>
-                        Pesanan saya
-                      </Link>
-                      {siteUser.role === "superadmin" && (
-                        <Link to="/admin" onClick={() => setProfileOpen(false)}>
-                          Super Admin
-                        </Link>
-                      )}
-                      <button
-                        type="button"
-                        className="logout"
-                        onClick={async () => {
-                          await logout("site");
-                          setProfileOpen(false);
-                          toast("Kamu sudah keluar.");
-                        }}
-                      >
-                        Keluar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <Link className="header-link" to="/login">
-                  Masuk
-                </Link>
-              )
+                    )}
+                    <button
+                      type="button"
+                      className="logout"
+                      onClick={async () => {
+                        await logout("site");
+                        setProfileOpen(false);
+                        toast("Kamu sudah keluar.");
+                      }}
+                    >
+                      Keluar
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link className="header-link" to="/login">
+                Masuk
+              </Link>
             )}
             <button
               className="btn btn-primary menu-button"
@@ -159,6 +157,7 @@ export function Layout({ children }) {
             <a href="/#lokasi" onClick={() => setMenuOpen(false)}>Lokasi</a>
             <a href="/#kontak" onClick={() => setMenuOpen(false)}>Kontak</a>
             <Link to="/check-order" onClick={() => setMenuOpen(false)}>Cek Pesanan</Link>
+            {!siteUser && <Link to="/login" onClick={() => setMenuOpen(false)}>Masuk</Link>}
             {cartCount > 0 && (
               <Link to="/booking" onClick={() => setMenuOpen(false)}>
                 Keranjang ({cartCount})

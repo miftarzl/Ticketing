@@ -46,7 +46,7 @@ FIREBASE_API_KEY=your-firebase-web-api-key
 FIREBASE_CREDENTIALS_FILE=serviceAccountKey.json
 TMII_TICKET_SECRET=change-this-to-a-random-secret
 ACCOUNTS_ENABLED=true
-FRONTEND_URL=http://localhost:3000
+FRONTEND_URL=http://localhost:5173
 
 MIDTRANS_SERVER_KEY=your-midtrans-server-key
 MIDTRANS_CLIENT_KEY=your-midtrans-client-key
@@ -90,7 +90,7 @@ npm install
 npm run dev
 ```
 
-Buka `http://localhost:3000`. Vite meneruskan permintaan `/api/*` ke backend Go.
+Buka `http://localhost:5173`. Vite meneruskan permintaan `/api/*` ke backend Go. Port Vite dikunci agar tidak berpindah diam-diam jika sedang digunakan.
 
 ### Pemindaian saat koneksi terbatas
 

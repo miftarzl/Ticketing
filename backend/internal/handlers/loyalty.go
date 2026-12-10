@@ -55,13 +55,23 @@ func (h *Handler) ListMyRedemptions(c *gin.Context) {
 	list := make([]map[string]any, 0)
 	for _, d := range docs {
 		if strings.EqualFold(services.Str(d.Data["email"]), email) {
+			status := services.Str(d.Data["status"])
+			if status == "" {
+				status = "completed"
+			}
 			list = append(list, map[string]any{
-				"id":          d.ID,
-				"rewardId":    services.Str(d.Data["rewardId"]),
-				"rewardTitle": services.Str(d.Data["rewardTitle"]),
-				"pointsCost":  services.Int(d.Data["pointsCost"]),
-				"voucherCode": services.Str(d.Data["voucherCode"]),
-				"createdAt":   services.Str(d.Data["createdAt"]),
+				"id":             d.ID,
+				"rewardId":       services.Str(d.Data["rewardId"]),
+				"rewardTitle":    services.Str(d.Data["rewardTitle"]),
+				"redemptionType": services.Str(d.Data["redemptionType"]),
+				"pointsCost":     services.Int(d.Data["pointsCost"]),
+				"amount":         services.Int(d.Data["amount"]),
+				"voucherCode":    services.Str(d.Data["voucherCode"]),
+				"partnerTxID":    services.Str(d.Data["partnerTxID"]),
+				"idempotencyKey": services.Str(d.Data["idempotencyKey"]),
+				"expiresInHours": services.Int(d.Data["expiresInHours"]),
+				"status":         status,
+				"createdAt":      services.Str(d.Data["createdAt"]),
 			})
 		}
 	}

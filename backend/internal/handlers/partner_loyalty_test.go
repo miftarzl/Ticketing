@@ -1,0 +1,91 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestPostPartnerRequestSignsExactBodyAndSetsRequiredHeaders(t *testing.T) {
+	const (
+		apiKey         = "partner-api-key"
+		secret         = "partner-hmac-secret"
+		idempotencyKey = "8f929d10-09d2-48dd-a843-dcf52945493a"
+	)
+	payload := voucherPartnerRequest{
+		PartnerTxID:    "TMII-8f929d1009d248dda843dcf52945493a",
+		CustomerEmail:  "customer@example.com",
+		Amount:         50000,
+		ExpiresInHours: 24,
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rawBody, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read request body: %v", err)
+			return
+		}
+		var got voucherPartnerRequest
+		if err := json.Unmarshal(rawBody, &got); err != nil || got != payload {
+			t.Errorf("request body = %s, expected %+v (err %v)", rawBody, payload, err)
+		}
+		timestamp := r.Header.Get("x-timestamp")
+		if timestamp == "" {
+			t.Error("x-timestamp header is empty")
+		}
+		if got := r.Header.Get("x-api-key"); got != apiKey {
+			t.Errorf("x-api-key = %q", got)
+		}
+		if got := r.Header.Get("idempotency-key"); got != idempotencyKey {
+			t.Errorf("idempotency-key = %q", got)
+		}
+		if got, want := r.Header.Get("x-signature"), partnerSignature(secret, timestamp, rawBody); got != want {
+			t.Errorf("x-signature = %q, want %q", got, want)
+		}
+		_, _ = io.WriteString(w, `{"data":{"voucher_code":"VOUCHER-123"}}`)
+	}))
+	defer server.Close()
+
+	body, status, err := postPartnerRequest(context.Background(), server.Client(), server.URL, apiKey, secret, idempotencyKey, payload)
+	if err != nil {
+		t.Fatalf("postPartnerRequest returned error: %v", err)
+	}
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d", status, http.StatusOK)
+	}
+	var response any
+	if err := json.Unmarshal(body, &response); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got := extractVoucherCode(response); got != "VOUCHER-123" {
+		t.Fatalf("voucher code = %q", got)
+	}
+}
+
+func TestValidatePartnerURLRequiresHTTPS(t *testing.T) {
+	for _, invalid := range []string{
+		"http://partner.example/v1",
+		"https://user:pass@partner.example/v1",
+		"https://partner.example/v1#fragment",
+		"not-a-url",
+	} {
+		if err := validatePartnerURL(invalid); err == nil {
+			t.Errorf("validatePartnerURL(%q) unexpectedly succeeded", invalid)
+		}
+	}
+	if err := validatePartnerURL("https://partner.example/api/v1/partner/vouchersGenerate"); err != nil {
+		t.Fatalf("valid HTTPS URL rejected: %v", err)
+	}
+}
+
+func TestValidUUID(t *testing.T) {
+	if !validUUID("8f929d10-09d2-48dd-a843-dcf52945493a") {
+		t.Fatal("expected a canonical UUID to be accepted")
+	}
+	if validUUID(strings.Repeat("x", 36)) {
+		t.Fatal("expected malformed UUID to be rejected")
+	}
+}

@@ -62,6 +62,9 @@ func main() {
 		api.GET("/loyalty/rewards", h.ListLoyaltyRewards)
 		api.GET("/loyalty/redemptions", h.ListMyRedemptions)
 		api.POST("/loyalty/redeem", h.RedeemLoyaltyReward)
+		api.GET("/loyalty/partner", h.GetPartnerLoyaltyAvailability)
+		api.POST("/loyalty/partner/vouchers", h.RedeemPartnerVoucher)
+		api.POST("/loyalty/partner/transfers", h.RedeemPartnerTransfer)
 
 		api.GET("/captcha", h.GetCaptcha)
 		api.POST("/register", h.Register)
@@ -120,6 +123,8 @@ func main() {
 			admin.POST("/loyalty/rewards", h.AdminCreateReward)
 			admin.PUT("/loyalty/rewards/:id", h.AdminUpdateReward)
 			admin.DELETE("/loyalty/rewards/:id", h.AdminDeleteReward)
+			admin.GET("/loyalty/partner", h.AdminGetPartnerLoyaltySettings)
+			admin.PUT("/loyalty/partner", h.AdminUpdatePartnerLoyaltySettings)
 
 			admin.GET("/attractions", h.AdminListAttractions)
 			admin.POST("/attractions", h.AdminCreateAttraction)

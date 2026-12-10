@@ -22,6 +22,17 @@ export function AdminPage({ defaultTab = "overview" }) {
   const [stockSlots, setStockSlots] = useState([]);
   const [savingStocks, setSavingStocks] = useState(false);
   const [rewards, setRewards] = useState([]);
+  const [partnerSettings, setPartnerSettings] = useState({
+    vouchersUrl: "",
+    transfersUrl: "",
+    apiKey: "",
+    secret: "",
+    apiKeyConfigured: false,
+    secretConfigured: false,
+    clearApiKey: false,
+    clearSecret: false,
+  });
+  const [savingPartnerSettings, setSavingPartnerSettings] = useState(false);
   const [attractions, setAttractions] = useState([]);
   const [visitorsReport, setVisitorsReport] = useState(null);
   const [userGroup, setUserGroup] = useState("staff"); // staff | visitors
@@ -77,6 +88,11 @@ export function AdminPage({ defaultTab = "overview" }) {
       }
       if (hasPermission("roles.manage", "admin")) {
         tasks.push(apiRequest("/api/loyalty/rewards?all=1", { area: "admin" }).then((r) => setRewards(r.rewards || [])));
+        tasks.push(
+          apiRequest("/api/admin/loyalty/partner", { area: "admin" }).then((r) => {
+            setPartnerSettings((current) => ({ ...current, ...r.settings, apiKey: "", secret: "", clearApiKey: false, clearSecret: false }));
+          }),
+        );
       }
       if (hasPermission("logs", "admin")) {
         tasks.push(apiRequest("/api/admin/scan-logs", { area: "admin" }).then((r) => setScanLogs(r.logs || [])));
@@ -772,50 +788,112 @@ export function AdminPage({ defaultTab = "overview" }) {
             )}
 
             {tab === "loyalty" && (
-              <div className="card card-pad">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                  <p className="muted" style={{ margin: 0 }}>Atur daftar hadiah penukaran poin loyalty untuk pengguna.</p>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => setModal({ type: "createReward", data: { title: "", description: "", pointsCost: 10, active: true } })}
-                  >
-                    + Tambah Hadiah
-                  </button>
+              <>
+                <form
+                  className="card card-pad"
+                  style={{ marginBottom: 16 }}
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setSavingPartnerSettings(true);
+                    try {
+                      const result = await apiRequest("/api/admin/loyalty/partner", {
+                        method: "PUT",
+                        area: "admin",
+                        body: {
+                          vouchersUrl: partnerSettings.vouchersUrl,
+                          transfersUrl: partnerSettings.transfersUrl,
+                          apiKey: partnerSettings.apiKey,
+                          secret: partnerSettings.secret,
+                          clearApiKey: partnerSettings.clearApiKey,
+                          clearSecret: partnerSettings.clearSecret,
+                        },
+                      });
+                      setPartnerSettings((current) => ({
+                        ...current,
+                        ...result.settings,
+                        apiKey: "",
+                        secret: "",
+                        clearApiKey: false,
+                        clearSecret: false,
+                      }));
+                      toast("Konfigurasi partner loyalty disimpan.");
+                    } catch (err) {
+                      toast(err.message, "error");
+                    } finally {
+                      setSavingPartnerSettings(false);
+                    }
+                  }}
+                >
+                  <h2 style={{ marginTop: 0 }}>Integrasi Partner Loyalty</h2>
+                  <p className="muted">Nilai poin tetap Rp 100 per poin. URL wajib HTTPS; kredensial disimpan di backend dan tidak ditampilkan kembali.</p>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+                    <div className="field">
+                      <label>URL generate voucher</label>
+                      <input type="url" placeholder="https://partner.example/api/v1/partner/vouchersGenerate" value={partnerSettings.vouchersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, vouchersUrl: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>URL transfer wallet</label>
+                      <input type="url" placeholder="https://partner.example/api/v1/partner/transfersDirect" value={partnerSettings.transfersUrl} onChange={(e) => setPartnerSettings({ ...partnerSettings, transfersUrl: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>API Key {partnerSettings.apiKeyConfigured && <span className="small muted">(sudah diatur; kosongkan untuk mempertahankan)</span>}</label>
+                      <input type="password" autoComplete="new-password" value={partnerSettings.apiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, apiKey: e.target.value, clearApiKey: false })} />
+                      {partnerSettings.apiKeyConfigured && <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}><input type="checkbox" checked={partnerSettings.clearApiKey} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearApiKey: e.target.checked, apiKey: "" })} />Hapus API key</label>}
+                    </div>
+                    <div className="field">
+                      <label>HMAC Secret {partnerSettings.secretConfigured && <span className="small muted">(sudah diatur; kosongkan untuk mempertahankan)</span>}</label>
+                      <input type="password" autoComplete="new-password" value={partnerSettings.secret} onChange={(e) => setPartnerSettings({ ...partnerSettings, secret: e.target.value, clearSecret: false })} />
+                      {partnerSettings.secretConfigured && <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}><input type="checkbox" checked={partnerSettings.clearSecret} onChange={(e) => setPartnerSettings({ ...partnerSettings, clearSecret: e.target.checked, secret: "" })} />Hapus HMAC secret</label>}
+                    </div>
+                  </div>
+                  <button className="btn btn-primary" type="submit" disabled={savingPartnerSettings}>{savingPartnerSettings ? "Menyimpan..." : "Simpan Konfigurasi Partner"}</button>
+                </form>
+
+                <div className="card card-pad">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                    <p className="muted" style={{ margin: 0 }}>Atur daftar hadiah penukaran poin loyalty untuk pengguna.</p>
+                    <button
+                      className="btn btn-primary"
+                      onClick={() => setModal({ type: "createReward", data: { title: "", description: "", pointsCost: 10, active: true } })}
+                    >
+                      + Tambah Hadiah
+                    </button>
+                  </div>
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead><tr><th>Hadiah</th><th>Deskripsi</th><th>Poin</th><th>Status</th><th>Aksi</th></tr></thead>
+                      <tbody>
+                        {rewards.map((rw) => (
+                          <tr key={rw.id}>
+                            <td><strong>{rw.title}</strong></td>
+                            <td>{rw.description}</td>
+                            <td>{rw.pointsCost} poin</td>
+                            <td>{rw.active ? "Aktif" : "Nonaktif"}</td>
+                            <td style={{ display: "flex", gap: 6 }}>
+                              <button className="btn btn-outline" onClick={() => setModal({ type: "editReward", data: { ...rw } })}>Ubah</button>
+                              <button
+                                className="btn btn-ghost"
+                                onClick={async () => {
+                                  if (!window.confirm(`Hapus hadiah ${rw.title}?`)) return;
+                                  try {
+                                    await apiRequest(`/api/admin/loyalty/rewards/${rw.id}`, { method: "DELETE", area: "admin" });
+                                    toast("Hadiah dihapus.");
+                                    loadAll();
+                                  } catch (e) {
+                                    toast(e.message, "error");
+                                  }
+                                }}
+                              >
+                                Hapus
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead><tr><th>Hadiah</th><th>Deskripsi</th><th>Poin</th><th>Status</th><th>Aksi</th></tr></thead>
-                    <tbody>
-                      {rewards.map((rw) => (
-                        <tr key={rw.id}>
-                          <td><strong>{rw.title}</strong></td>
-                          <td>{rw.description}</td>
-                          <td>{rw.pointsCost} poin</td>
-                          <td>{rw.active ? "Aktif" : "Nonaktif"}</td>
-                          <td style={{ display: "flex", gap: 6 }}>
-                            <button className="btn btn-outline" onClick={() => setModal({ type: "editReward", data: { ...rw } })}>Ubah</button>
-                            <button
-                              className="btn btn-ghost"
-                              onClick={async () => {
-                                if (!window.confirm(`Hapus hadiah ${rw.title}?`)) return;
-                                try {
-                                  await apiRequest(`/api/admin/loyalty/rewards/${rw.id}`, { method: "DELETE", area: "admin" });
-                                  toast("Hadiah dihapus.");
-                                  loadAll();
-                                } catch (e) {
-                                  toast(e.message, "error");
-                                }
-                              }}
-                            >
-                              Hapus
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              </>
             )}
 
             {tab === "logs" && (
