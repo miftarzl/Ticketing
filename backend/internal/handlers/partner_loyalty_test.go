@@ -71,6 +71,9 @@ func TestPostPartnerRequestSignsExactBodyAndSetsRequiredHeaders(t *testing.T) {
 }
 
 func TestValidatePartnerURLRequiresHTTPS(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("PARTNER_ALLOW_INSECURE_HTTP", "false")
+
 	for _, invalid := range []string{
 		"http://partner.example/v1",
 		"https://user:pass@partner.example/v1",
@@ -83,6 +86,27 @@ func TestValidatePartnerURLRequiresHTTPS(t *testing.T) {
 	}
 	if err := validatePartnerURL("https://partner.example/api/v1/partner/vouchersGenerate"); err != nil {
 		t.Fatalf("valid HTTPS URL rejected: %v", err)
+	}
+}
+
+func TestValidatePartnerURLAllowsHTTPOnlyWithDevelopmentOptIn(t *testing.T) {
+	const target = "http://dev.partner.example/api/v1/partner/vouchers"
+
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("PARTNER_ALLOW_INSECURE_HTTP", "true")
+	if err := validatePartnerURL(target); err == nil {
+		t.Fatal("HTTP URL accepted in production")
+	}
+
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("PARTNER_ALLOW_INSECURE_HTTP", "false")
+	if err := validatePartnerURL(target); err == nil {
+		t.Fatal("HTTP URL accepted without explicit opt-in")
+	}
+
+	t.Setenv("PARTNER_ALLOW_INSECURE_HTTP", "true")
+	if err := validatePartnerURL(target); err != nil {
+		t.Fatalf("HTTP URL rejected with development opt-in: %v", err)
 	}
 }
 

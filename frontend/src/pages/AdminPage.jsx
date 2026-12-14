@@ -879,7 +879,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                   }}
                 >
                   <h2 style={{ marginTop: 0 }}>Integrasi Partner Loyalty</h2>
-                  <p className="muted">Nilai poin tetap Rp 100 per poin. URL wajib HTTPS; kredensial disimpan di backend dan tidak ditampilkan kembali.</p>
+                  <p className="muted">Nilai poin tetap Rp 100 per poin. HTTPS wajib untuk produksi. HTTP hanya bisa dipakai untuk tes development jika APP_ENV=development dan PARTNER_ALLOW_INSECURE_HTTP=true; jangan gunakan kredensial produksi melalui HTTP.</p>
                   <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4 }}>
                     <div className="field" style={{ marginBottom: 10 }}>
                       <label>URL generate voucher</label>

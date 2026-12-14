@@ -13,6 +13,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -235,10 +236,18 @@ func validatePartnerURL(raw string) error {
 		return nil
 	}
 	u, err := url.Parse(raw)
-	if err != nil || !u.IsAbs() || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
+	if err != nil || !u.IsAbs() || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
+		return fmt.Errorf("invalid HTTPS partner URL")
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && allowInsecurePartnerHTTP()) {
 		return fmt.Errorf("invalid HTTPS partner URL")
 	}
 	return nil
+}
+
+func allowInsecurePartnerHTTP() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "development") &&
+		strings.EqualFold(strings.TrimSpace(os.Getenv("PARTNER_ALLOW_INSECURE_HTTP")), "true")
 }
 
 type voucherPartnerRequest struct {

@@ -71,6 +71,8 @@ FIREBASE_CREDENTIALS_FILE=serviceAccountKey.json
 TMII_TICKET_SECRET=change-this-to-a-random-secret
 ACCOUNTS_ENABLED=true
 FRONTEND_URL=http://localhost:5173
+APP_ENV=development
+PARTNER_ALLOW_INSECURE_HTTP=false
 
 MIDTRANS_SERVER_KEY=your-midtrans-server-key
 MIDTRANS_CLIENT_KEY=your-midtrans-client-key
@@ -81,6 +83,8 @@ TMII_MAIL_PASS=your-email-app-password
 TMII_MAIL_HOST=smtp.gmail.com
 TMII_MAIL_PORT=465
 ```
+
+Untuk tes integrasi partner HTTP di lingkungan development saja, ubah `PARTNER_ALLOW_INSECURE_HTTP=true` di `backend/.env` dan restart backend. Ini mengirim API Key dan HMAC Secret tanpa enkripsi; gunakan kredensial tes sementara saja, jangan aktifkan di production.
 
 Jika memakai service account, letakkan berkas JSON di `backend/serviceAccountKey.json` atau isi `FIREBASE_CREDENTIALS_FILE` dengan path yang valid. Jangan memasukkan berkas kredensial ke Git.
 
