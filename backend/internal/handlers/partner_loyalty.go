@@ -152,6 +152,84 @@ func (h *Handler) AdminUpdatePartnerLoyaltySettings(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"settings": partnerSettingsResponse(settings)})
 }
 
+type partnerConnectionResult struct {
+	Status     string `json:"status"`
+	Message    string `json:"message"`
+	HTTPStatus int    `json:"httpStatus,omitempty"`
+}
+
+func (h *Handler) AdminTestPartnerLoyaltySettings(c *gin.Context) {
+	if _, ok := h.RequireAdminPerm(c, "roles.manage"); !ok {
+		return
+	}
+	settings, err := h.loadPartnerSettings(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat konfigurasi partner."})
+		return
+	}
+	vouchers := testPartnerEndpoint(c.Request.Context(), http.DefaultClient, settings.VouchersURL, settings.APIKey, settings.Secret)
+	transfers := testPartnerEndpoint(c.Request.Context(), http.DefaultClient, settings.TransfersURL, settings.APIKey, settings.Secret)
+	c.JSON(http.StatusOK, gin.H{"results": gin.H{
+		"vouchers":  vouchers,
+		"transfers": transfers,
+	}})
+}
+
+func testPartnerEndpoint(ctx context.Context, client *http.Client, target, apiKey, secret string) partnerConnectionResult {
+	if target == "" {
+		return partnerConnectionResult{Status: "not_configured", Message: "URL endpoint belum diatur."}
+	}
+	if err := validatePartnerURL(target); err != nil {
+		return partnerConnectionResult{Status: "invalid", Message: "URL harus HTTPS yang valid."}
+	}
+	if apiKey == "" || secret == "" {
+		return partnerConnectionResult{Status: "not_configured", Message: "API Key dan HMAC Secret belum lengkap."}
+	}
+
+	timestamp := fmt.Sprintf("%d", time.Now().Unix())
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, target, nil)
+	if err != nil {
+		return partnerConnectionResult{Status: "invalid", Message: "URL endpoint tidak valid."}
+	}
+	req.Header.Set("x-api-key", apiKey)
+	req.Header.Set("x-timestamp", timestamp)
+	req.Header.Set("x-signature", partnerSignature(secret, timestamp, nil))
+
+	safeClient := *client
+	safeClient.Timeout = 5 * time.Second
+	safeClient.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	resp, err := safeClient.Do(req)
+	if err != nil {
+		return partnerConnectionResult{Status: "unreachable", Message: "Tidak dapat menghubungi endpoint (DNS, TLS, atau timeout)."}
+	}
+	defer resp.Body.Close()
+
+	switch {
+	case resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices:
+		return partnerConnectionResult{
+			Status: "connected", HTTPStatus: resp.StatusCode,
+			Message: fmt.Sprintf("Endpoint merespons HTTP %d.", resp.StatusCode),
+		}
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+		return partnerConnectionResult{
+			Status: "auth_failed", HTTPStatus: resp.StatusCode,
+			Message: fmt.Sprintf("Endpoint terjangkau, tetapi menolak autentikasi (HTTP %d).", resp.StatusCode),
+		}
+	case resp.StatusCode >= http.StatusInternalServerError:
+		return partnerConnectionResult{
+			Status: "server_error", HTTPStatus: resp.StatusCode,
+			Message: fmt.Sprintf("Server partner bermasalah (HTTP %d).", resp.StatusCode),
+		}
+	default:
+		return partnerConnectionResult{
+			Status: "reachable", HTTPStatus: resp.StatusCode,
+			Message: fmt.Sprintf("Server terjangkau (HTTP %d), tetapi belum mengonfirmasi autentikasi untuk HEAD.", resp.StatusCode),
+		}
+	}
+}
+
 func validatePartnerURL(raw string) error {
 	if raw == "" {
 		return nil

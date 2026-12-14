@@ -86,6 +86,47 @@ func TestValidatePartnerURLRequiresHTTPS(t *testing.T) {
 	}
 }
 
+func TestPartnerEndpointCheckUsesSignedHeadWithoutCreatingTransactions(t *testing.T) {
+	const (
+		apiKey = "partner-api-key"
+		secret = "partner-hmac-secret"
+	)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			t.Errorf("method = %q, want HEAD", r.Method)
+		}
+		if r.ContentLength > 0 {
+			t.Errorf("HEAD request unexpectedly has a body")
+		}
+		if got := r.Header.Get("x-api-key"); got != apiKey {
+			t.Errorf("x-api-key = %q, want %q", got, apiKey)
+		}
+		timestamp := r.Header.Get("x-timestamp")
+		if got, want := r.Header.Get("x-signature"), partnerSignature(secret, timestamp, nil); got != want {
+			t.Errorf("x-signature = %q, want %q", got, want)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	result := testPartnerEndpoint(context.Background(), server.Client(), server.URL, apiKey, secret)
+	if result.Status != "connected" || result.HTTPStatus != http.StatusNoContent {
+		t.Fatalf("result = %+v, want connected with HTTP %d", result, http.StatusNoContent)
+	}
+}
+
+func TestPartnerEndpointCheckReportsRejectedCredentials(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+
+	result := testPartnerEndpoint(context.Background(), server.Client(), server.URL, "key", "secret")
+	if result.Status != "auth_failed" || result.HTTPStatus != http.StatusUnauthorized {
+		t.Fatalf("result = %+v, want auth_failed with HTTP %d", result, http.StatusUnauthorized)
+	}
+}
+
 func TestValidUUID(t *testing.T) {
 	if !validUUID("8f929d10-09d2-48dd-a843-dcf52945493a") {
 		t.Fatal("expected a canonical UUID to be accepted")

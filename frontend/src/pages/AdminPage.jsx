@@ -35,6 +35,9 @@ export function AdminPage({ defaultTab = "overview" }) {
     clearSecret: false,
   });
   const [savingPartnerSettings, setSavingPartnerSettings] = useState(false);
+  const [testingPartnerConnection, setTestingPartnerConnection] = useState(false);
+  const [partnerConnectionResults, setPartnerConnectionResults] = useState(null);
+  const [partnerConnectionError, setPartnerConnectionError] = useState("");
   const [attractions, setAttractions] = useState([]);
   const [visitorsReport, setVisitorsReport] = useState(null);
   const [userGroup, setUserGroup] = useState("staff"); // staff | visitors
@@ -104,6 +107,23 @@ export function AdminPage({ defaultTab = "overview" }) {
       toast(err.message, "error");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const testPartnerConnection = async () => {
+    setTestingPartnerConnection(true);
+    setPartnerConnectionResults(null);
+    setPartnerConnectionError("");
+    try {
+      const result = await apiRequest("/api/admin/loyalty/partner/test", {
+        method: "POST",
+        area: "admin",
+      });
+      setPartnerConnectionResults(result.results);
+    } catch (err) {
+      setPartnerConnectionError(err.message);
+    } finally {
+      setTestingPartnerConnection(false);
     }
   };
 
@@ -850,6 +870,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                         clearSecret: false,
                       }));
                       toast("Konfigurasi partner loyalty disimpan.");
+                      testPartnerConnection();
                     } catch (err) {
                       toast(err.message, "error");
                     } finally {
@@ -901,7 +922,33 @@ export function AdminPage({ defaultTab = "overview" }) {
                       )}
                     </div>
                   </div>
-                  <button className="btn btn-primary" type="submit" disabled={savingPartnerSettings}>{savingPartnerSettings ? "Menyimpan..." : "Simpan Konfigurasi Partner"}</button>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <button className="btn btn-primary" type="submit" disabled={savingPartnerSettings || testingPartnerConnection}>{savingPartnerSettings ? "Menyimpan..." : "Simpan Konfigurasi Partner"}</button>
+                    <button className="btn btn-outline" type="button" onClick={testPartnerConnection} disabled={savingPartnerSettings || testingPartnerConnection}>
+                      {testingPartnerConnection ? "Mengecek..." : "Tes Ulang Koneksi"}
+                    </button>
+                  </div>
+                  {partnerConnectionError && <p className="small" role="alert" style={{ color: "var(--danger)", marginBottom: 0 }}>{partnerConnectionError}</p>}
+                  {partnerConnectionResults && (
+                    <div className="card card-pad" role="status" style={{ marginTop: 12 }}>
+                      <strong>Hasil tes koneksi konfigurasi tersimpan</strong>
+                      {[
+                        ["vouchers", "Generate voucher"],
+                        ["transfers", "Transfer wallet"],
+                      ].map(([key, label]) => {
+                        const result = partnerConnectionResults[key];
+                        const statusClass = result?.status === "connected" ? "status-paid" : result?.status === "reachable" ? "status-unpaid" : "status-cancelled";
+                        const statusLabel = result?.status === "connected" ? "Terhubung" : result?.status === "reachable" ? "Terjangkau" : "Perlu diperiksa";
+                        return (
+                          <p key={key} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                            <span className={`status-tag ${statusClass}`}>{statusLabel}</span>
+                            <strong>{label}:</strong> {result?.message || "Hasil tes tidak tersedia."}
+                          </p>
+                        );
+                      })}
+                      <p className="small muted" style={{ marginBottom: 0 }}>Tes memakai permintaan HEAD yang tidak membuat transaksi. Jika partner tidak memvalidasi autentikasi pada HEAD, hasil “Terjangkau” hanya memastikan server merespons; kredensial belum terverifikasi.</p>
+                    </div>
+                  )}
                 </form>
 
                 <div className="card card-pad">

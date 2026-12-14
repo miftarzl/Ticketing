@@ -125,6 +125,7 @@ func main() {
 			admin.DELETE("/loyalty/rewards/:id", h.AdminDeleteReward)
 			admin.GET("/loyalty/partner", h.AdminGetPartnerLoyaltySettings)
 			admin.PUT("/loyalty/partner", h.AdminUpdatePartnerLoyaltySettings)
+			admin.POST("/loyalty/partner/test", h.AdminTestPartnerLoyaltySettings)
 
 			admin.GET("/attractions", h.AdminListAttractions)
 			admin.POST("/attractions", h.AdminCreateAttraction)
