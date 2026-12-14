@@ -18,6 +18,19 @@ test("sha256 produces admin123 hash", async () => {
   );
 });
 
+test("sha256 fallback works when Web Crypto is unavailable", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  Object.defineProperty(globalThis, "crypto", { configurable: true, value: undefined });
+  try {
+    assert.equal(
+      await sha256("admin123"),
+      "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+    );
+  } finally {
+    Object.defineProperty(globalThis, "crypto", descriptor);
+  }
+});
+
 test("visitorsText and orderTotal", () => {
   assert.equal(visitorsText({ adults: 2, children: 1 }), "2 dewasa, 1 anak");
   assert.equal(visitorsText({ adults: 0, children: 0 }), "0 pengunjung");
