@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatIDR, orderTotal, validateEmail, validateWhatsApp, visitorsText } from "./api.js";
+import { formatIDR, orderTotal, sha256, validateEmail, validateWhatsApp, visitorsText } from "./api.js";
 import { findOfflineTicket } from "./offlineScan.js";
 
 test("validateEmail and validateWhatsApp", () => {
@@ -9,6 +9,13 @@ test("validateEmail and validateWhatsApp", () => {
   assert.equal(validateWhatsApp("081234567890"), true);
   assert.equal(validateWhatsApp("6281234567890"), true);
   assert.equal(validateWhatsApp("12345"), false);
+});
+
+test("sha256 produces admin123 hash", async () => {
+  assert.equal(
+    await sha256("admin123"),
+    "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+  );
 });
 
 test("visitorsText and orderTotal", () => {
