@@ -7,11 +7,35 @@ Aplikasi pemesanan tiket Taman Mini Indonesia Indah (TMII). Repository ini menye
 
 Gunakan implementasi React + Go untuk pengembangan aktif.
 
+> Harga, jadwal, dan data di proyek ini adalah contoh untuk keperluan pengembangan, bukan data resmi TMII.
+
+## Fitur
+
+**Untuk pengunjung**
+
+- Beranda dengan rute kunjungan, peta kawasan, fasilitas, lokasi, dan partner pembayaran
+- Katalog tiket berfoto per tipe tiket, halaman Wahana dengan detail tiap wahana
+- Pemesanan sebagai tamu tanpa daftar dan tanpa masuk, cukup nama, nomor WhatsApp, dan email
+- Tanggal kunjungan dan jumlah pengunjung dipilih di halaman pemesanan
+- Batas waktu bayar 10 menit, pesanan otomatis batal bila lewat
+- Pembayaran lewat Midtrans (QRIS, dompet digital, transfer bank, kartu)
+- E-tiket berisi QR bertanda tangan digital dan kode pindai, bisa diunduh sebagai PDF dan dikirim ke email pemesan
+- Cek pesanan dengan kode pesanan + nomor WhatsApp atau email
+- Halaman loyalitas dan partner
+
+**Untuk petugas dan pengelola**
+
+- Halaman pindai tiket (`/scan`) dengan validasi tanda tangan, status lunas, status tiket, dan tanggal kunjungan; tiket hanya bisa dipakai sekali
+- Pemindaian saat koneksi terbatas: data tiket hari itu disinkronkan saat online, check-in offline tersimpan di perangkat lalu dikirim saat koneksi pulih
+- Panel pengelola dengan sistem peran berbasis izin: Super Admin, Admin, Manajer, Customer Service, Scanner, dan peran buatan sendiri
+- Laporan pendapatan dan unduh CSV
+- Lupa kata sandi pengunjung lewat email, kata sandi staf diatur ulang oleh Super Admin
+
 ## Teknologi
 
 ### React + Go
 
-- Frontend: React, Vite, React Router, Axios, jsPDF, QRCode, dan html5-qrcode
+- Frontend: React, Vite, React Router, Tailwind CSS, Axios, Firebase, jsPDF, QRCode, dan html5-qrcode
 - Backend: Go, Gin, Firestore REST API v1, HMAC-SHA256 untuk e-tiket, Midtrans Snap, dan SMTP
 - Database: Google Cloud Firestore
 
@@ -165,6 +189,16 @@ Ticketing/
 ├── package.json
 └── assets/                  # Aset gambar bersama
 ```
+
+## Menjalankan dengan Docker Compose
+
+Siapkan dulu `backend/.env` seperti pada bagian implementasi utama, lalu dari folder utama repository:
+
+```bash
+docker compose up -d --build
+```
+
+Frontend tersedia di `http://localhost:3017`. Backend berjalan di jaringan internal Compose pada port 8000 dan tidak dibuka langsung ke host; kesehatannya dipantau lewat healthcheck ke `/api/health`. Kredensial Firebase service account dibaca dari folder `backend/credentials/` yang dipasang hanya-baca ke kontainer backend. Berhentikan dengan `docker compose down`.
 
 ## Produksi
 
