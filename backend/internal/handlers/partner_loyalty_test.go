@@ -110,44 +110,75 @@ func TestValidatePartnerURLAllowsHTTPOnlyWithDevelopmentOptIn(t *testing.T) {
 	}
 }
 
-func TestPartnerEndpointCheckUsesSignedHeadWithoutCreatingTransactions(t *testing.T) {
+func TestPartnerEndpointCheckUsesSignedValidationProbeWithoutCreatingTransactions(t *testing.T) {
 	const (
 		apiKey = "partner-api-key"
 		secret = "partner-hmac-secret"
 	)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodHead {
-			t.Errorf("method = %q, want HEAD", r.Method)
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %q, want POST", r.Method)
 		}
-		if r.ContentLength > 0 {
-			t.Errorf("HEAD request unexpectedly has a body")
+		rawBody, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read probe body: %v", err)
+		}
+		if string(rawBody) != "{}" {
+			t.Errorf("probe body = %q, want {}", rawBody)
 		}
 		if got := r.Header.Get("x-api-key"); got != apiKey {
 			t.Errorf("x-api-key = %q, want %q", got, apiKey)
 		}
 		timestamp := r.Header.Get("x-timestamp")
-		if got, want := r.Header.Get("x-signature"), partnerSignature(secret, timestamp, nil); got != want {
+		if got, want := r.Header.Get("x-signature"), partnerSignature(secret, timestamp, rawBody); got != want {
 			t.Errorf("x-signature = %q, want %q", got, want)
 		}
-		w.WriteHeader(http.StatusNoContent)
+		if got := r.Header.Get("idempotency-key"); !validUUID(got) {
+			t.Errorf("idempotency-key = %q, want UUID", got)
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":"Validation failed"}`)
 	}))
 	defer server.Close()
 
 	result := testPartnerEndpoint(context.Background(), server.Client(), server.URL, apiKey, secret)
-	if result.Status != "connected" || result.HTTPStatus != http.StatusNoContent {
-		t.Fatalf("result = %+v, want connected with HTTP %d", result, http.StatusNoContent)
+	if result.Status != "connected" || result.HTTPStatus != http.StatusBadRequest {
+		t.Fatalf("result = %+v, want authenticated with HTTP %d", result, http.StatusBadRequest)
 	}
 }
 
-func TestPartnerEndpointCheckReportsRejectedCredentials(t *testing.T) {
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-	}))
-	defer server.Close()
+func TestPartnerEndpointCheckDistinguishesAuthenticationFailures(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		response    string
+		wantMessage string
+	}{
+		{
+			name:        "unknown or inactive API key",
+			response:    `{"error":"Invalid or inactive partner"}`,
+			wantMessage: "API Key tidak ditemukan",
+		},
+		{
+			name:        "invalid HMAC signature",
+			response:    `{"error":"Invalid HMAC signature"}`,
+			wantMessage: "signature HMAC ditolak",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = io.WriteString(w, test.response)
+			}))
+			defer server.Close()
 
-	result := testPartnerEndpoint(context.Background(), server.Client(), server.URL, "key", "secret")
-	if result.Status != "auth_failed" || result.HTTPStatus != http.StatusUnauthorized {
-		t.Fatalf("result = %+v, want auth_failed with HTTP %d", result, http.StatusUnauthorized)
+			result := testPartnerEndpoint(context.Background(), server.Client(), server.URL, "key", "secret")
+			if result.Status != "auth_failed" || result.HTTPStatus != http.StatusUnauthorized {
+				t.Fatalf("result = %+v, want auth_failed with HTTP %d", result, http.StatusUnauthorized)
+			}
+			if !strings.Contains(result.Message, test.wantMessage) {
+				t.Fatalf("message = %q, want substring %q", result.Message, test.wantMessage)
+			}
+		})
 	}
 }
 

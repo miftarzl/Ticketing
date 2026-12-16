@@ -946,7 +946,7 @@ export function AdminPage({ defaultTab = "overview" }) {
                           </p>
                         );
                       })}
-                      <p className="small muted" style={{ marginBottom: 0 }}>Tes memakai permintaan HEAD yang tidak membuat transaksi. Jika partner tidak memvalidasi autentikasi pada HEAD, hasil “Terjangkau” hanya memastikan server merespons; kredensial belum terverifikasi.</p>
+                      <p className="small muted" style={{ marginBottom: 0 }}>Tes mengirim POST dengan payload kosong yang ditolak validasi sebelum transaksi dibuat. HTTP 400 “Validation failed” berarti autentikasi berhasil; error 401 menunjukkan API Key atau HMAC perlu diperiksa.</p>
                     </div>
                   )}
                 </form>

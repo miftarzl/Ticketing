@@ -188,13 +188,20 @@ func testPartnerEndpoint(ctx context.Context, client *http.Client, target, apiKe
 	}
 
 	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	req, err := http.NewRequestWithContext(ctx, http.MethodHead, target, nil)
+	probeBody := []byte("{}")
+	idempotencyKey, err := newUUID()
+	if err != nil {
+		return partnerConnectionResult{Status: "invalid", Message: "Gagal membuat kunci tes koneksi."}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(probeBody))
 	if err != nil {
 		return partnerConnectionResult{Status: "invalid", Message: "URL endpoint tidak valid."}
 	}
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-api-key", apiKey)
 	req.Header.Set("x-timestamp", timestamp)
-	req.Header.Set("x-signature", partnerSignature(secret, timestamp, nil))
+	req.Header.Set("x-signature", partnerSignature(secret, timestamp, probeBody))
+	req.Header.Set("idempotency-key", idempotencyKey)
 
 	safeClient := *client
 	safeClient.Timeout = 5 * time.Second
@@ -207,13 +214,50 @@ func testPartnerEndpoint(ctx context.Context, client *http.Client, target, apiKe
 	}
 	defer resp.Body.Close()
 
+	responseBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return partnerConnectionResult{Status: "server_error", HTTPStatus: resp.StatusCode, Message: "Gagal membaca respons endpoint partner."}
+	}
+	var responseError struct {
+		Error string `json:"error"`
+	}
+	responseDecodeErr := json.Unmarshal(responseBody, &responseError)
+
 	switch {
+	case resp.StatusCode == http.StatusBadRequest:
+		if responseDecodeErr == nil && responseError.Error == "Validation failed" {
+			return partnerConnectionResult{
+				Status: "connected", HTTPStatus: resp.StatusCode,
+				Message: "Autentikasi valid. Payload tes ditolak validasi sebelum transaksi dibuat.",
+			}
+		}
+		return partnerConnectionResult{
+			Status: "reachable", HTTPStatus: resp.StatusCode,
+			Message: "Server merespons HTTP 400, tetapi tidak mengembalikan validasi probe yang diharapkan.",
+		}
+	case resp.StatusCode == http.StatusUnauthorized:
+		if responseDecodeErr == nil && responseError.Error == "Invalid or inactive partner" {
+			return partnerConnectionResult{
+				Status: "auth_failed", HTTPStatus: resp.StatusCode,
+				Message: "API Key tidak ditemukan atau partner tidak aktif pada database API.",
+			}
+		}
+		if responseDecodeErr == nil && responseError.Error == "Invalid HMAC signature" {
+			return partnerConnectionResult{
+				Status: "auth_failed", HTTPStatus: resp.StatusCode,
+				Message: "API Key dikenali, tetapi signature HMAC ditolak. Periksa secret, timestamp, dan body.",
+			}
+		}
+		return partnerConnectionResult{
+			Status: "auth_failed", HTTPStatus: resp.StatusCode,
+			Message: "Endpoint menolak autentikasi (HTTP 401); alasan respons tidak dikenali.",
+		}
 	case resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices:
 		return partnerConnectionResult{
 			Status: "connected", HTTPStatus: resp.StatusCode,
 			Message: fmt.Sprintf("Endpoint merespons HTTP %d.", resp.StatusCode),
 		}
-	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+	case resp.StatusCode == http.StatusForbidden:
 		return partnerConnectionResult{
 			Status: "auth_failed", HTTPStatus: resp.StatusCode,
 			Message: fmt.Sprintf("Endpoint terjangkau, tetapi menolak autentikasi (HTTP %d).", resp.StatusCode),
@@ -226,7 +270,7 @@ func testPartnerEndpoint(ctx context.Context, client *http.Client, target, apiKe
 	default:
 		return partnerConnectionResult{
 			Status: "reachable", HTTPStatus: resp.StatusCode,
-			Message: fmt.Sprintf("Server terjangkau (HTTP %d), tetapi belum mengonfirmasi autentikasi untuk HEAD.", resp.StatusCode),
+			Message: fmt.Sprintf("Server terjangkau (HTTP %d), tetapi belum mengonfirmasi autentikasi.", resp.StatusCode),
 		}
 	}
 }
